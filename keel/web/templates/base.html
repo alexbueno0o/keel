@@ -1,0 +1,72 @@
+{% from "macros.html" import logo, icon %}<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}{% endblock %} · {{ settings.company }}</title>
+  <link rel="icon" href="/static/keel/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/static/keel/keel.css">
+  <meta name="htmx-config" content='{"includeIndicatorStyles": false}'>
+  {% block head %}{% endblock %}
+  <script src="/static/keel/htmx.min.js" defer></script>
+  <script src="/static/keel/keel.js" defer></script>
+</head>
+<body data-flash="{{ web.flash_message }}">
+<div class="shell">
+  <aside class="sidebar" id="sidebar">
+    <a class="brand" href="/">{{ logo() }}<span>{{ settings.company }}</span></a>
+    {% if nav.apps %}
+    <details class="switcher" data-dismiss>
+      <summary><span class="switcher-label">App</span><span class="switcher-name">{{ nav.app.title if nav.app else 'Home' }}</span>{{ icon('down') }}</summary>
+      <ul>
+        <li><a href="/">Home</a></li>
+        {% for a in nav.apps %}<li><a href="{{ a.url }}" {% if nav.app and nav.app.code == a.code %}aria-current="page"{% endif %}>{{ a.title }}</a></li>{% endfor %}
+      </ul>
+    </details>
+    {% endif %}
+    <nav class="menu" aria-label="Sections">
+      {% for menu in nav.menus %}
+      <h3>{{ menu.title }}</h3>
+      <ul>{% for item in menu["items"] %}<li><a href="{{ item.url }}" {% if item.active %}aria-current="page"{% endif %}>{{ item.title }}</a></li>{% endfor %}</ul>
+      {% endfor %}
+    </nav>
+    <div class="sidebar-foot">
+      <button type="button" class="ghost" data-theme-toggle title="Light or dark">{{ icon('moon') }}<span>Theme</span></button>
+    </div>
+  </aside>
+  <div class="main">
+    <header class="topbar">
+      <button type="button" class="ghost only-mobile" data-sidebar-toggle aria-controls="sidebar" aria-label="Menu">{{ icon('menu') }}</button>
+      <nav class="crumbs" aria-label="Breadcrumb">{% block crumbs %}{% endblock %}</nav>
+      <button type="button" class="palette-trigger" data-palette-open>{{ icon('search') }}<span>Jump to…</span><kbd>Ctrl K</kbd></button>
+      {% if web.user %}
+      <details class="usermenu" data-dismiss>
+        <summary aria-label="Your account"><span class="avatar">{{ web.user.name|initials }}</span></summary>
+        <div class="dropdown">
+          <p class="who"><strong>{{ web.user.name }}</strong><span>{{ web.user.email }}</span></p>
+          <a href="/account">Account and sessions</a>
+          <form method="post" action="/logout"><input type="hidden" name="csrf" value="{{ web.csrf }}"><button type="submit" class="link">Sign out</button></form>
+        </div>
+      </details>
+      {% endif %}
+    </header>
+    <main class="content" id="content">{% block content %}{% endblock %}</main>
+  </div>
+</div>
+<dialog class="palette" id="palette" aria-label="Jump to">
+  <div class="palette-box">
+    {{ icon('search') }}<input type="text" placeholder="Type a table, a screen or an action" aria-label="Search" autocomplete="off">
+  </div>
+  <ul class="palette-list" role="listbox"></ul>
+  <p class="palette-foot"><kbd>↑</kbd><kbd>↓</kbd> to move · <kbd>Enter</kbd> to open · <kbd>Esc</kbd> to close</p>
+</dialog>
+<dialog class="confirm" id="confirm">
+  <form method="dialog">
+    <p class="confirm-text"></p>
+    <div class="row-end"><button value="cancel" class="secondary">Cancel</button><button value="ok" class="primary">Continue</button></div>
+  </form>
+</dialog>
+<div class="toasts" aria-live="polite"></div>
+<meta name="csrf" content="{{ web.csrf }}">
+</body>
+</html>

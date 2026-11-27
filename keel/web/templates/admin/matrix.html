@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% from "macros.html" import icon %}
+{% block title %}Permission matrix{% endblock %}
+{% block crumbs %}<a href="/">Home</a>{{ icon('chevron') }}<a href="/t/iam_roles">Roles</a>{{ icon('chevron') }}<span>Permission matrix</span>{% endblock %}
+{% block content %}
+<header class="page-head">
+  <div>
+    <h1>Permission matrix</h1>
+    <p class="lede">What each role can do in each table. {% if editable %}Click a letter to switch it on or off; it applies at the next page load.{% endif %}</p>
+  </div>
+  <div class="row-end">
+    <div class="segmented" role="tablist">
+      {% for c, a in web.registry.apps.items() %}<a href="?app={{ c }}" {% if c == code %}aria-current="page"{% endif %}>{{ a.title }}</a>{% endfor %}
+    </div>
+  </div>
+</header>
+{% if roles %}
+<div class="table-wrap">
+<table class="data matrix">
+  <thead><tr><th scope="col">Table</th>{% for r in roles %}<th scope="col"><a href="/t/iam_roles/{{ r.id }}">{{ r.name }}</a></th>{% endfor %}</tr></thead>
+  <tbody>
+    {% for table_id, spec in tables %}
+    <tr>
+      <th scope="row"><a href="/t/{{ spec.name }}">{{ spec.title }}</a><code>{{ spec.name }}</code></th>
+      {% for r in roles %}<td>{% with role_id=r.id, ops=cells.get((r.id, table_id), '') %}{% include "admin/_cell.html" %}{% endwith %}</td>{% endfor %}
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+</div>
+<p class="legend">{% for letter, name in operations.items() %}<span><b>{{ letter }}</b> {{ name }}</span>{% endfor %}</p>
+{% else %}
+<div class="empty"><p class="empty-title">This app has no roles</p><p><a href="/t/iam_roles/new">Create one</a> to start.</p></div>
+{% endif %}
+{% endblock %}

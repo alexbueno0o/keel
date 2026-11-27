@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+{% from "macros.html" import icon %}
+{% block title %}Explain access{% endblock %}
+{% block crumbs %}<a href="/">Home</a>{{ icon('chevron') }}<span>Explain access</span>{% endblock %}
+{% block content %}
+<header class="page-head">
+  <div>
+    <h1>Explain access</h1>
+    <p class="lede">Pick a person and a table to see exactly what they can do there, which rows they see and why.</p>
+  </div>
+</header>
+<form class="toolbar card" method="get" action="/admin/explain">
+  <div class="combo grow" data-combo data-source="/t/iam_users/options" data-submit>
+    <input type="hidden" name="user" value="{{ user_id or '' }}">
+    <input type="text" class="combo-input" value="{{ user_label }}" placeholder="Person" aria-label="Person" role="combobox" aria-expanded="false" autocomplete="off">
+    <ul class="combo-list" role="listbox" hidden></ul>
+  </div>
+  <select name="table" aria-label="Table" data-autosubmit>
+    <option value="">Table</option>
+    {% for app_title, items in tables %}
+    <optgroup label="{{ app_title }}">{% for name, title in items %}<option value="{{ name }}" {% if name == table %}selected{% endif %}>{{ title }}</option>{% endfor %}</optgroup>
+    {% endfor %}
+  </select>
+  <button type="submit" class="primary">Explain</button>
+</form>
+
+{% if user_id %}
+<div class="columns">
+  <section class="card">
+    <h2>{{ icon('user') }}{{ user_label }}</h2>
+    {% if superuser %}<p><span class="pill pill-on">Superuser</span> Roles do not apply: this person sees and does everything.</p>{% endif %}
+    {% if grants %}
+    <ul class="plain">
+      {% for g, conditions in grants %}<li><strong>{{ g.role }}</strong> · {{ g.scope }}
+        {% for text in conditions %}<span class="cond">{{ text }}</span>{% endfor %}
+      </li>{% endfor %}
+    </ul>
+    {% elif not superuser %}<p class="muted">No active scope. This person cannot open any table.</p>{% endif %}
+  </section>
+  {% if result %}
+  <section class="card">
+    <h2>{{ icon('shield') }}{{ result.spec.title }}</h2>
+    <div class="ops big">{% for letter in "CRUDEA" %}<span class="op{{ ' on' if letter in result.operations }}" title="{{ operations[letter] }}">{{ letter }}</span>{% endfor %}</div>
+    <p class="stat"><strong>{{ result.visible|number }}</strong> of {{ result.total|number }} rows visible</p>
+    {% if result.hidden %}<p>Hidden fields: {% for f in result.hidden %}<code>{{ f }}</code> {% endfor %}</p>{% endif %}
+    {% if result.readonly %}<p>Read-only fields: {% for f in result.readonly %}<code>{{ f }}</code> {% endfor %}</p>{% endif %}
+    {% if result.actions %}<p>Actions: {{ result.actions|join(', ') }}</p>{% endif %}
+  </section>
+  {% endif %}
+</div>
+{% if result %}
+<section class="card">
+  <h2>Scope by scope</h2>
+  {% if result.scopes %}
+  <table class="data">
+    <thead><tr><th>Role</th><th>Scope</th><th>Operations</th><th>Rows</th></tr></thead>
+    <tbody>
+      {% for s in result.scopes %}
+      <tr>
+        <td>{{ s.role }}</td><td>{{ s.scope }}</td>
+        <td>{% if s.operations %}<code>{{ s.operations }}</code>{% else %}<span class="muted">none on this table</span>{% endif %}</td>
+        <td>{% if not s.operations %}—{% elif s.all_rows %}All rows{% elif s.own %}{{ s.own|join(' and ') }}{% if s.inherited %} plus inherited{% endif %}{% else %}Inherited from related tables{% endif %}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}<p class="muted">No scope.</p>{% endif %}
+  {% if result.sql %}
+  <h3>The filter, as {{ web.kernel.engine.dialect.name }} runs it</h3>
+  <pre class="sql">{{ result.sql }}</pre>
+  {% endif %}
+</section>
+{% endif %}
+{% endif %}
+{% endblock %}

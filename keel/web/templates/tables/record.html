@@ -1,0 +1,104 @@
+{% extends "base.html" %}
+{% from "macros.html" import icon, widget, csrf %}
+{% block title %}{{ title }}{% endblock %}
+{% block crumbs %}<a href="/">Home</a>{{ icon('chevron') }}<a href="/t/{{ spec.name }}">{{ spec.title }}</a>{{ icon('chevron') }}<span>{{ title }}</span>{% endblock %}
+{% block content %}
+<header class="page-head">
+  <div>
+    <p class="eyebrow">{{ spec.title }}{% if not creating %} · #{{ row.id }}{% endif %}</p>
+    <h1>{{ title }}{% if row.archived %} <span class="pill pill-archived">Archived</span>{% endif %}</h1>
+    {% if not creating %}
+    <p class="meta">
+      Created {{ row.created_at|ago }}{% if row.created_by %} by {{ users.created_by.get(row.created_by, '') }}{% endif %}
+      {% if row.updated_at %} · updated {{ row.updated_at|ago }}{% if row.updated_by %} by {{ users.updated_by.get(row.updated_by, '') }}{% endif %}{% endif %}
+      · version {{ row.version }}
+    </p>
+    {% endif %}
+  </div>
+  {% if actions %}
+  <div class="row-end">
+    {% for a in actions %}
+      {% if a.blocked %}
+        <button type="button" class="secondary" disabled title="{{ a.blocked }}">{{ a.action.title }}</button>
+      {% elif a.direct %}
+        <form method="post" action="{{ a.url }}" {% if a.action.confirm %}data-confirm="{{ a.action.confirm }}"{% endif %}>{{ csrf(web) }}
+          <button type="submit" class="{{ 'danger' if a.action.danger else 'secondary' }}" title="{{ a.action.help }}">{{ a.action.title }}</button>
+        </form>
+      {% else %}
+        <a class="button secondary" href="{{ a.url }}" title="{{ a.action.help }}">{{ a.action.title }}</a>
+      {% endif %}
+    {% endfor %}
+  </div>
+  {% endif %}
+</header>
+
+<div class="record">
+  <form class="record-form" method="post" action="{{ '/t/' ~ spec.name ~ '/new' if creating else '/t/' ~ spec.name ~ '/' ~ row.id }}" id="record-form">
+    {{ csrf(web) }}
+    {% if not creating %}<input type="hidden" name="version" value="{{ row.version }}">{% endif %}
+    {% if back %}<input type="hidden" name="back" value="{{ back }}">{% endif %}
+    {% if errors %}<div class="notice notice-error" role="alert">Some fields need attention.</div>{% endif %}
+    {% for g in groups %}
+    <section class="card">
+      {% if groups|length > 1 %}<h2>{{ g.title }}</h2>{% endif %}
+      <div class="fields">{% for w in g.widgets %}{{ widget(w) }}{% endfor %}</div>
+    </section>
+    {% endfor %}
+    {% if can_write %}
+    <div class="savebar">
+      <button type="submit" class="primary" data-shortcut="save">{{ icon('check') }}{{ 'Create' if creating else 'Save' }}</button>
+      {% if creating %}<button type="submit" class="secondary" name="after" value="new">Create and add another</button>{% endif %}
+      <a class="button ghost" href="{{ back or '/t/' ~ spec.name }}">Cancel</a>
+      <span class="hint"><kbd>Ctrl S</kbd> saves</span>
+    </div>
+    {% endif %}
+  </form>
+
+  {% if not creating %}
+  <aside class="record-side">
+    {% if related %}
+    <section class="card">
+      <h2>{{ icon('link') }}Related</h2>
+      <ul class="related">
+        {% for r in related %}
+        <li>
+          <a href="{{ r.url }}"><span>{{ r.title }}</span><span class="count">{{ r.count|number }}</span></a>
+          {% if r.add %}<a class="add" href="{{ r.add }}" title="Add {{ r.title|lower }}">{{ icon('plus') }}</a>{% endif %}
+        </li>
+        {% endfor %}
+      </ul>
+    </section>
+    {% endif %}
+    <section class="card">
+      <h2>{{ icon('history') }}History</h2>
+      {% if history %}
+      <ol class="timeline">
+        {% for h in history[:12] %}
+        <li>
+          <p><strong>{{ h.by }}</strong> {{ h.event|event }}<time title="{{ h.at|display }}">{{ h.at|ago }}</time></p>
+          {% if h.changes and h.event in ('update', 'create') %}
+          <dl class="diff">
+            {% for name, pair in h.changes.items() %}
+              {% if spec.has(name) %}<dt>{{ spec.field(name).label }}</dt>
+              <dd>{% if h.event == 'update' %}<del>{{ pair[0] if pair[0] is not none else '—' }}</del> → {% endif %}<ins>{{ pair[1] if pair[1] is not none else '—' }}</ins></dd>{% endif %}
+            {% endfor %}
+          </dl>
+          {% endif %}
+        </li>
+        {% endfor %}
+      </ol>
+      {% if history|length > 12 %}<a class="more" href="/t/aud_events?f.table_name={{ spec.name }}&f.record_id={{ row.id }}">All {{ history|length }} changes</a>{% endif %}
+      {% else %}<p class="muted">No changes recorded.</p>{% endif %}
+    </section>
+    {% if can_archive %}
+    <form method="post" action="/t/{{ spec.name }}/{{ row.id }}/archive" class="archive"
+          {% if not row.archived %}data-confirm="Archive this record? It disappears from lists but stays in the database and can be restored."{% endif %}>
+      {{ csrf(web) }}<input type="hidden" name="version" value="{{ row.version }}">
+      {% if row.archived %}<input type="hidden" name="restore" value="1"><button type="submit" class="secondary">Restore</button>
+      {% else %}<button type="submit" class="ghost danger-text">{{ icon('archive') }}Archive</button>{% endif %}
+    </form>
+    {% endif %}
+  </aside>
+  {% endif %}
+</div>
+{% endblock %}

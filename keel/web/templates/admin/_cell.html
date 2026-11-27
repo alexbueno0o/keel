@@ -1,0 +1,11 @@
+<div class="ops" id="cell-{{ role_id }}-{{ table_id }}">
+  {%- for letter in "CRUDEA" -%}
+    {%- if editable -%}
+    <button type="button" class="op{{ ' on' if letter in ops }}" title="{{ operations[letter] }}" aria-pressed="{{ 'true' if letter in ops else 'false' }}"
+      hx-post="/admin/matrix" hx-vals='{"role_id": "{{ role_id }}", "table_id": "{{ table_id }}", "op": "{{ letter }}"}'
+      hx-target="#cell-{{ role_id }}-{{ table_id }}" hx-swap="outerHTML">{{ letter }}</button>
+    {%- else -%}
+    <span class="op{{ ' on' if letter in ops }}" title="{{ operations[letter] }}">{{ letter }}</span>
+    {%- endif -%}
+  {%- endfor -%}
+</div>

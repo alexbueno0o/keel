@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% from "macros.html" import icon, csrf %}
+{% block title %}Your account{% endblock %}
+{% block crumbs %}<a href="/">Home</a>{{ icon('chevron') }}<span>Account</span>{% endblock %}
+{% block content %}
+<header class="page-head"><div><p class="eyebrow">{{ web.user.email }}</p><h1>Your account</h1></div></header>
+{% if first %}<div class="notice" role="status">Choose your own password before you continue.</div>{% endif %}
+<div class="columns">
+  <section class="card">
+    <h2>Profile</h2>
+    <form method="post" action="/account" class="stack">
+      {{ csrf(web) }}
+      <div class="field{% if name_error %} has-error{% endif %}"><label for="name">Name</label><input id="name" name="name" value="{{ web.user.name }}" required>
+        {% if name_error %}<p class="error">{{ name_error }}</p>{% endif %}</div>
+      <div class="field is-readonly"><label>Email</label><div class="value">{{ web.user.email }}</div></div>
+      <div><button type="submit" class="secondary">Save</button></div>
+    </form>
+  </section>
+  <section class="card">
+    <h2>Password</h2>
+    {% if password_error %}<div class="notice notice-error" role="alert">{{ password_error }}</div>{% endif %}
+    <form method="post" action="/account/password" class="stack">
+      {{ csrf(web) }}
+      <div class="field"><label for="current">Current password</label><input id="current" type="password" name="current" autocomplete="current-password" required></div>
+      <div class="field"><label for="password">New password</label><input id="password" type="password" name="password" autocomplete="new-password" required minlength="{{ settings.password_min_length }}" data-strength>
+        <p class="help">At least {{ settings.password_min_length }} characters. Your other sessions are closed when it changes.</p></div>
+      <div class="field"><label for="confirm">Repeat it</label><input id="confirm" type="password" name="confirm" autocomplete="new-password" required></div>
+      <div><button type="submit" class="primary">Change password</button></div>
+    </form>
+  </section>
+</div>
+<div class="columns">
+  <section class="card">
+    <h2>{{ icon('shield') }}Your access</h2>
+    {% if web.user.is_superuser %}<p><span class="pill pill-on">Superuser</span> You can see and change everything.</p>{% endif %}
+    {% if grants %}
+    <ul class="plain">{% for g in grants %}<li><strong>{{ g.role }}</strong> · {{ g.scope }}{% if g.conditions %}<span class="muted"> · {{ g.conditions|length }} condition{{ 's' if g.conditions|length > 1 }}</span>{% endif %}</li>{% endfor %}</ul>
+    {% elif not web.user.is_superuser %}<p class="muted">You do not hold any role yet.</p>{% endif %}
+  </section>
+  <section class="card">
+    <h2>Open sessions</h2>
+    <ul class="sessions">
+      {% for s in sessions %}
+      <li>
+        <div><strong>{{ s.user_agent|truncate(48) if s.user_agent else 'Unknown device' }}</strong>
+          <span class="muted">{{ s.ip or 'unknown address' }} · active {{ s.last_seen_at|ago }}</span></div>
+        {% if web.session and s.id == web.session.id %}<span class="pill pill-on">This one</span>
+        {% else %}<form method="post" action="/account/sessions/{{ s.id }}/close">{{ csrf(web) }}<button class="secondary small">Close</button></form>{% endif %}
+      </li>
+      {% endfor %}
+    </ul>
+    {% if sessions|length > 1 %}<form method="post" action="/account/sessions/close-others">{{ csrf(web) }}<button class="ghost danger-text">Sign out everywhere else</button></form>{% endif %}
+  </section>
+</div>
+{% endblock %}

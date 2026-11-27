@@ -1,0 +1,8 @@
+{% extends "auth/base.html" %}
+{% block title %}{{ title }}{% endblock %}
+{% block content %}
+<h1>{{ title }}</h1>
+<p class="lede">{{ message }}</p>
+{% if demo_link %}<div class="notice">Demo mode, so here is the link that was emailed: <a href="{{ demo_link }}">choose a new password</a>.</div>{% endif %}
+<p class="switch-link">{% if retry %}<a href="/forgot">Ask for a new link</a> · {% endif %}<a href="/login">Back to sign in</a></p>
+{% endblock %}

@@ -1,0 +1,40 @@
+{% extends "auth/base.html" %}
+{% block title %}Request access{% endblock %}
+{% block content %}
+{% set errors = errors or {} %}
+<h1>Request access</h1>
+<p class="lede">An administrator reviews every request before the account works.</p>
+<form method="post" action="/register" class="stack">
+  {{ csrf(web) }}
+  {% for name, label, type, auto in [('name', 'Full name', 'text', 'name'), ('email', 'Work email', 'email', 'email')] %}
+  <div class="field{% if errors.get(name) %} has-error{% endif %}">
+    <label for="{{ name }}">{{ label }}</label>
+    <input id="{{ name }}" type="{{ type }}" name="{{ name }}" value="{{ values.get(name, '') }}" autocomplete="{{ auto }}" required>
+    {% if errors.get(name) %}<p class="error">{{ errors[name] }}</p>{% endif %}
+  </div>
+  {% endfor %}
+  <div class="field{% if errors.get('password') %} has-error{% endif %}">
+    <label for="password">Password</label>
+    <input id="password" type="password" name="password" autocomplete="new-password" required minlength="{{ settings.password_min_length }}" data-strength>
+    {% if errors.get('password') %}<p class="error">{{ errors.password }}</p>{% else %}<p class="help">At least {{ settings.password_min_length }} characters. A short sentence works well.</p>{% endif %}
+  </div>
+  <div class="field{% if errors.get('confirm') %} has-error{% endif %}">
+    <label for="confirm">Repeat the password</label>
+    <input id="confirm" type="password" name="confirm" autocomplete="new-password" required>
+    {% if errors.get('confirm') %}<p class="error">{{ errors.confirm }}</p>{% endif %}
+  </div>
+  {% if roles %}
+  <div class="field{% if errors.get('role_id') %} has-error{% endif %}">
+    <label for="role_id">What do you need to do?</label>
+    <select id="role_id" name="role_id">
+      <option value="">I am not sure</option>
+      {% for r in roles %}<option value="{{ r.id }}" {% if values.get('role_id') == r.id|string %}selected{% endif %}>{{ r.app }} · {{ r.name }}</option>{% endfor %}
+    </select>
+    {% if errors.get('role_id') %}<p class="error">{{ errors.role_id }}</p>{% endif %}
+  </div>
+  {% endif %}
+  <div class="field"><label for="message">Message for the administrator <span class="aside">optional</span></label><textarea id="message" name="message" rows="2">{{ values.get('message', '') }}</textarea></div>
+  <button type="submit" class="primary block">Send request</button>
+</form>
+<p class="switch-link">Already have an account? <a href="/login">Sign in</a></p>
+{% endblock %}

@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% from "macros.html" import icon %}
+{% block title %}{{ spec.title }}{% endblock %}
+{% block crumbs %}<a href="/">Home</a>{{ icon('chevron') }}<span>{{ spec.title }}</span>{% endblock %}
+{% block content %}
+<header class="page-head">
+  <div>
+    <h1>{{ spec.title }}</h1>
+    {% if spec.description %}<p class="lede">{{ spec.description }}</p>{% endif %}
+  </div>
+  <div class="row-end">
+    {% for a in actions %}
+      <a class="button secondary" href="{{ a.url }}" title="{{ a.action.help }}">{{ a.action.title }}</a>
+    {% endfor %}
+    {% if 'E' in ops %}
+    <details class="menu-button" data-dismiss>
+      <summary class="button secondary">{{ icon('download') }}Export</summary>
+      <div class="dropdown right">
+        <a href="/t/{{ spec.name }}/export.xlsx{{ qs(query) }}" download>Excel (.xlsx)</a>
+        <a href="/t/{{ spec.name }}/export.csv{{ qs(query) }}" download>CSV</a>
+      </div>
+    </details>
+    {% endif %}
+    {% if 'C' in ops and spec.creatable %}
+      <a class="button primary" href="{{ new_url }}" data-shortcut="n">{{ icon('plus') }}New</a>
+    {% endif %}
+  </div>
+</header>
+
+<form class="toolbar" id="filters" method="get" action="/t/{{ spec.name }}"
+      hx-get="/t/{{ spec.name }}" hx-target="#rows" hx-push-url="true" hx-trigger="input changed delay:250ms from:#q, change">
+  <label class="search">{{ icon('search') }}<input id="q" type="search" name="q" value="{{ q }}" placeholder="Search {{ spec.title|lower }}" data-shortcut="/" aria-label="Search"></label>
+  {% for f in facets %}
+    <select name="f.{{ f.name }}" aria-label="{{ f.label }}">
+      <option value="">{{ f.label }}: all</option>
+      {% if f.type == 'bool' %}
+        <option value="1" {% if filters.get(f.name) == '1' %}selected{% endif %}>{{ f.label }}: yes</option>
+        <option value="0" {% if filters.get(f.name) == '0' %}selected{% endif %}>{{ f.label }}: no</option>
+      {% else %}
+        {% for c in f.choices %}<option value="{{ c }}" {% if filters.get(f.name) == c %}selected{% endif %}>{{ f.label }}: {{ c }}</option>{% endfor %}
+      {% endif %}
+    </select>
+  {% endfor %}
+  {% for k, v in filters.items() if k not in facets|map(attribute='name')|list %}<input type="hidden" name="f.{{ k }}" value="{{ v }}">{% endfor %}
+  {% if sort %}<input type="hidden" name="sort" value="{{ sort }}">{% endif %}
+  {% if 'D' in ops %}
+  <label class="toggle"><input type="checkbox" name="archived" value="1" {% if archived %}checked{% endif %}><span>Archived</span></label>
+  {% endif %}
+  {% for chip in chips %}
+    <a class="chip" href="/t/{{ spec.name }}{{ chip.clear }}" title="Remove this filter">{{ chip.label }}: <strong>{{ chip.value }}</strong>{{ icon('close') }}</a>
+  {% endfor %}
+</form>
+
+<div id="rows" class="rows">{% include "tables/_rows.html" %}</div>
+{% endblock %}

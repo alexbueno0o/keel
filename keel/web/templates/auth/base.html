@@ -1,0 +1,37 @@
+{% from "macros.html" import logo, csrf %}<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}{% endblock %} · {{ settings.company }}</title>
+  <link rel="icon" href="/static/keel/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/static/keel/keel.css">
+  <script src="/static/keel/keel.js" defer></script>
+</head>
+<body class="auth" data-flash="{{ web.flash_message }}">
+<div class="auth-shell">
+  <section class="auth-art" aria-hidden="true">
+    <a class="brand" href="/">{{ logo(34) }}<span>{{ settings.company }}</span></a>
+    <svg class="contours" viewBox="0 0 600 600" preserveAspectRatio="xMidYMid slice">
+      {% for i in range(14) %}
+      <path d="M-50 {{ 120 + i * 32 }} C 120 {{ 60 + i * 30 }}, 260 {{ 220 + i * 30 }}, 380 {{ 150 + i * 31 }} S 560 {{ 90 + i * 33 }}, 680 {{ 170 + i * 30 }}"/>
+      {% endfor %}
+    </svg>
+    <div class="auth-pitch">
+      <p class="eyebrow">Business apps on one keel</p>
+      <h2>Declare a table once.<br>Get screens, access and audit everywhere.</h2>
+      <ul>
+        <li>Roles and row-level scopes, managed as data</li>
+        <li>Every change recorded, field by field</li>
+        <li>SQLite, PostgreSQL, SQL Server or MySQL</li>
+      </ul>
+    </div>
+  </section>
+  <main class="auth-main">
+    <div class="auth-card">{% block content %}{% endblock %}</div>
+  </main>
+</div>
+<div class="toasts" aria-live="polite"></div>
+<meta name="csrf" content="{{ web.csrf }}">
+</body>
+</html>

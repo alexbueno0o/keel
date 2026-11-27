@@ -1,0 +1,84 @@
+{% macro logo(size=28) -%}
+<svg class="logo" width="{{ size }}" height="{{ size }}" viewBox="0 0 32 32" aria-hidden="true">
+  <rect width="32" height="32" rx="8" class="logo-bg"/>
+  <path d="M5 9.5h22l-2.2 4.2H7.2z" class="logo-layer"/>
+  <path d="M8.2 15.6h15.6l-2.2 4.2H10.4z" class="logo-layer logo-layer-2"/>
+  <path d="M11.4 21.7h9.2l-2.2 4.2h-4.8z" class="logo-layer logo-layer-3"/>
+</svg>
+{%- endmacro %}
+
+{% macro icon(name) -%}
+<svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+{%- if name == "search" %}<circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/>
+{%- elif name == "plus" %}<path d="M12 5v14M5 12h14"/>
+{%- elif name == "download" %}<path d="M12 4v11m-4.5-4.5L12 15l4.5-4.5M5 19.5h14"/>
+{%- elif name == "chevron" %}<path d="m9 6 6 6-6 6"/>
+{%- elif name == "down" %}<path d="m6 9 6 6 6-6"/>
+{%- elif name == "close" %}<path d="M6 6l12 12M18 6 6 18"/>
+{%- elif name == "archive" %}<path d="M4 7h16v3H4zM5.5 10v9h13v-9M10 13.5h4"/>
+{%- elif name == "bolt" %}<path d="M13 3 5 13.5h6L10 21l8-10.5h-6z"/>
+{%- elif name == "history" %}<path d="M4 12a8 8 0 1 0 2.5-5.8M4 4.5v4h4"/><path d="M12 8v4.5l3 2"/>
+{%- elif name == "link" %}<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>
+{%- elif name == "menu" %}<path d="M4 7h16M4 12h16M4 17h16"/>
+{%- elif name == "moon" %}<path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/>
+{%- elif name == "shield" %}<path d="M12 3 5 6v5.5c0 4.4 3 8 7 9.5 4-1.5 7-5.1 7-9.5V6z"/>
+{%- elif name == "grid" %}<path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/>
+{%- elif name == "check" %}<path d="m5 12.5 4.5 4.5L19 7.5"/>
+{%- elif name == "user" %}<circle cx="12" cy="8.5" r="3.5"/><path d="M5 20c.8-3.6 3.6-5.5 7-5.5s6.2 1.9 7 5.5"/>
+{%- endif %}
+</svg>
+{%- endmacro %}
+
+{% macro csrf(web) %}<input type="hidden" name="csrf" value="{{ web.csrf }}">{% endmacro %}
+
+{% macro widget(w) %}
+{% set f = w.field %}
+<div class="field{% if w.error %} has-error{% endif %}{% if f.type == 'longtext' %} wide{% endif %}{% if not w.editable %} is-readonly{% endif %}">
+  <label for="f-{{ f.name }}">{{ f.label }}{% if f.required and w.editable %}<span class="req" aria-label="required">*</span>{% endif %}</label>
+  {% if not w.editable %}
+    <div class="value{% if f.type in ('int', 'decimal') %} num{% endif %}" id="f-{{ f.name }}">
+      {%- if f.type == 'bool' %}<span class="pill {{ 'pill-on' if w.value else 'pill-off' }}">{{ 'Yes' if w.value else 'No' }}</span>
+      {%- elif f.type == 'choice' and w.value %}<span class="pill pill-{{ w.value }}">{{ w.text }}</span>
+      {%- elif f.type == 'ref' and w.value %}<a href="/t/{{ f.ref }}/{{ w.value }}">{{ w.text }}</a>
+      {%- elif f.type == 'longtext' %}<span class="prose">{{ w.text or '—' }}</span>
+      {%- else %}{{ w.text or '—' }}{% endif -%}
+    </div>
+  {% elif f.type == 'longtext' %}
+    <textarea id="f-{{ f.name }}" name="{{ f.name }}" rows="3" data-autosize>{{ w.input_value }}</textarea>
+  {% elif f.type == 'bool' %}
+    <label class="switch"><input id="f-{{ f.name }}" type="checkbox" name="{{ f.name }}" {% if w.value %}checked{% endif %}><span></span></label>
+  {% elif f.type == 'choice' %}
+    <select id="f-{{ f.name }}" name="{{ f.name }}">
+      {% if not f.required %}<option value="">—</option>{% endif %}
+      {% for c in f.choices %}<option value="{{ c }}" {% if w.value == c %}selected{% endif %}>{{ c|capitalize }}</option>{% endfor %}
+    </select>
+  {% elif f.type == 'ref' %}
+    <div class="combo" data-combo data-source="/t/{{ f.ref }}/options">
+      <input type="hidden" name="{{ f.name }}" value="{{ w.input_value }}">
+      <input id="f-{{ f.name }}" type="text" class="combo-input" value="{{ w.text if w.value is not none else '' }}" placeholder="Search…"
+             role="combobox" aria-autocomplete="list" aria-expanded="false" autocomplete="off" {% if f.required %}data-required{% endif %}>
+      <ul class="combo-list" role="listbox" hidden></ul>
+    </div>
+  {% else %}
+    <input id="f-{{ f.name }}" name="{{ f.name }}" value="{{ w.input_value }}"
+      {%- if f.type == 'date' %} type="date"
+      {%- elif f.type == 'datetime' %} type="datetime-local"
+      {%- elif f.type == 'email' %} type="email" autocomplete="off"
+      {%- elif f.type == 'int' %} type="text" inputmode="numeric" class="num"
+      {%- elif f.type == 'decimal' %} type="text" inputmode="decimal" class="num"
+      {%- else %} type="text" maxlength="{{ f.length }}"{% endif %}>
+  {% endif %}
+  {% if w.error %}<p class="error">{{ w.error }}</p>{% elif f.help %}<p class="help">{{ f.help }}</p>{% endif %}
+</div>
+{% endmacro %}
+
+{% macro cell(f, row, refs) %}
+{%- set v = row[f.name] -%}
+{%- if v is none -%}<span class="nil">—</span>
+{%- elif f.type == 'ref' -%}{{ refs[f.name].get(v, '#' ~ v) }}
+{%- elif f.type == 'bool' -%}<span class="dot {{ 'dot-on' if v else 'dot-off' }}">{{ 'Yes' if v else 'No' }}</span>
+{%- elif f.type == 'choice' -%}<span class="pill pill-{{ v }}">{{ v|capitalize }}</span>
+{%- elif f.type in ('int', 'decimal') and f.name != 'id' -%}{{ v|number if f.type == 'int' else v }}
+{%- elif f.type == 'datetime' -%}<time datetime="{{ v.isoformat() }}" title="{{ v|display }}">{{ v|display }}</time>
+{%- else -%}{{ v|display|truncate(80) }}{%- endif -%}
+{% endmacro %}

@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% from "macros.html" import icon, csrf %}
+{% block title %}Health{% endblock %}
+{% block crumbs %}<a href="/">Home</a>{{ icon('chevron') }}<span>Health</span>{% endblock %}
+{% block content %}
+<header class="page-head">
+  <div>
+    <h1>Health</h1>
+    <p class="lede">{{ engine }} {{ version }} · {{ apps|length }} apps · {{ tables }} tables</p>
+  </div>
+  {% if web.principal.superuser %}
+  <form method="post" action="/admin/system/repair" data-confirm="Create the missing tables and columns and refresh the catalog? Nothing is deleted.">
+    {{ csrf(web) }}<button class="{{ 'primary' if steps else 'secondary' }}">{{ icon('bolt') }}Repair</button>
+  </form>
+  {% endif %}
+</header>
+<div class="stats">
+  {% for label, value in stats.items() %}<div class="stat-card"><span>{{ label }}</span><strong>{{ value|number }}</strong></div>{% endfor %}
+</div>
+<div class="columns">
+  <section class="card">
+    <h2>Installation</h2>
+    {% if steps %}
+    <ul class="checks">{% for s in steps %}<li class="check-{{ s.kind }}"><span class="pill pill-{{ 'archived' if s.kind == 'warning' else 'pending' }}">{{ s.kind }}</span>{{ s.detail }}</li>{% endfor %}</ul>
+    {% else %}
+    <p class="ok">{{ icon('check') }}The database matches every app. Nothing to repair.</p>
+    {% endif %}
+  </section>
+  <section class="card">
+    <h2>Apps</h2>
+    <ul class="plain">{% for a in apps %}<li><strong>{{ a.title }}</strong> <code>{{ a.code }}</code> · {{ a.tables|length }} tables · {{ a.roles|length }} roles</li>{% endfor %}</ul>
+  </section>
+</div>
+<section class="card">
+  <h2>Slowest pages this week</h2>
+  {% if slow %}
+  <table class="data">
+    <thead><tr><th>Page</th><th class="num">Hits</th><th class="num">Average</th><th class="num">Slowest</th><th class="num">Queries</th></tr></thead>
+    <tbody>{% for r in slow %}<tr><td><code>{{ r.method }}</code> {{ r.path }}</td><td class="num">{{ r.hits|number }}</td><td class="num">{{ r.avg|number }} ms</td><td class="num">{{ r.max|number }} ms</td><td class="num">{{ r.queries|number }}</td></tr>{% endfor %}</tbody>
+  </table>
+  {% else %}<p class="muted">No timings yet.</p>{% endif %}
+</section>
+{% endblock %}
