@@ -1,0 +1,141 @@
+{% extends "base.html" %}
+{% from "macros.html" import icon, csrf %}
+{% block title %}{{ campaign.name }}{% endblock %}
+{% block head %}<link rel="stylesheet" href="/static/forecast/forecast.css"><script src="/static/forecast/grid.js" defer></script>{% endblock %}
+{% block crumbs %}<a href="/">Home</a>{{ icon('chevron') }}<a href="/forecast">Forecast</a>{{ icon('chevron') }}<span>{{ campaign.name }}</span>{% endblock %}
+{% block content %}
+{% set left = (campaign.deadline - today).days %}
+{% set grand = totals.values()|sum %}
+{% set grand_base = base.values()|sum %}
+<header class="page-head">
+  <div>
+    <p class="eyebrow">Campaign · {{ release }}</p>
+    <h1>{{ campaign.name }} <span class="pill pill-{{ campaign.status }}">{{ campaign.status|capitalize }}</span></h1>
+    <p class="meta">{{ campaign.first_year }}–{{ campaign.last_year }} · deadline {{ campaign.deadline.strftime('%d %b %Y') }}
+      {%- if campaign.status == 'open' %} · {% if left < 0 %}<strong class="danger-text">{{ -left }} days late</strong>{% elif left == 0 %}<strong>today</strong>{% else %}{{ left }} days left{% endif %}{% endif %}</p>
+  </div>
+  <div class="row-end">
+    <a class="button secondary" href="/forecast/campaigns/{{ campaign.id }}/metrics">Metrics</a>
+    {% if can_export %}<a class="button secondary" href="/forecast/campaigns/{{ campaign.id }}/export.xlsx{{ qs(filters) }}" download>{{ icon('download') }}Excel</a>{% endif %}
+    <a class="button ghost" href="/t/fc_campaigns/{{ campaign.id }}">Details{% if planner %} and actions{% endif %}</a>
+  </div>
+</header>
+{% if campaign.notes %}<p class="notice">{{ campaign.notes }}</p>{% endif %}
+{% if locked %}<div class="notice notice-error" role="status">{{ locked }} Volumes are read-only.</div>{% endif %}
+
+<form class="toolbar grid-filters" method="get" action="/forecast/campaigns/{{ campaign.id }}">
+  <label class="search">{{ icon('search') }}<input type="search" name="q" value="{{ filters.q }}" placeholder="Code, nameplate, plant…" data-shortcut="/" aria-label="Search programs"></label>
+  {% for name, label in [('customer_id', 'Customer'), ('region_id', 'Region'), ('platform', 'Platform')] %}
+  <select name="{{ name }}" aria-label="{{ label }}" data-autosubmit>
+    <option value="">{{ label }}: all</option>
+    {% for value, text in facets[name] %}<option value="{{ value }}" {% if filters[name] == value|string %}selected{% endif %}>{{ text }}</option>{% endfor %}
+  </select>
+  {% endfor %}
+  <select name="reviewed" aria-label="Review" data-autosubmit>
+    <option value="">Review: all</option>
+    <option value="0" {% if filters.reviewed == '0' %}selected{% endif %}>To review</option>
+    <option value="1" {% if filters.reviewed == '1' %}selected{% endif %}>Reviewed</option>
+  </select>
+  <label class="toggle"><input type="checkbox" name="changed" value="1" data-autosubmit {% if filters.changed == '1' %}checked{% endif %}><span>Changed only</span></label>
+  {% if filters.values()|select|list %}<a class="button ghost small" href="/forecast/campaigns/{{ campaign.id }}">Clear</a>{% endif %}
+</form>
+
+<div class="grid-summary">
+  <div><span>Programs</span><strong>{{ programs|length }}</strong></div>
+  <div><span>Reviewed</span><strong>{{ programs|selectattr('reviewed')|list|length }}</strong></div>
+  <div><span>Total volume</span><strong data-grand>{{ grand|number }}</strong></div>
+  <div><span>Against the baseline</span><strong data-grand-delta class="{{ 'up' if grand > grand_base else 'down' if grand < grand_base else '' }}">{% if grand_base %}{{ '%+.1f'|format((grand - grand_base) / grand_base * 100) }} %{% else %}—{% endif %}</strong></div>
+  <p class="grid-help">{% if can_edit %}<kbd>Enter</kbd> edits · arrows move · <kbd>F2</kbd> comments · <kbd>Esc</kbd> cancels{% else %}Read only{% endif %}</p>
+</div>
+
+{% if programs %}
+<form method="post" action="/forecast/campaigns/{{ campaign.id }}/bulk" id="bulk">
+  {{ csrf(web) }}
+  {% for k, v in filters.items() if v %}<input type="hidden" name="f_{{ k }}" value="{{ v }}">{% endfor %}
+  <div class="grid-wrap">
+  <table class="grid" data-grid data-editable="{{ 'true' if can_edit else 'false' }}" data-first="{{ campaign.first_year }}">
+    <thead>
+      <tr>
+        <th class="sel"><input type="checkbox" data-select-all aria-label="Select all"></th>
+        <th class="prog">Program</th>
+        <th>Customer</th><th>Region</th><th>SOP</th><th>EOP</th><th class="rev" title="Reviewed">{{ icon('check') }}</th>
+        {% for y in years %}<th class="num year{{ ' now' if y == today.year }}">{{ y }}</th>{% endfor %}
+        <th class="num">Total</th><th class="num">Change</th>
+      </tr>
+      <tr class="totals">
+        <th class="sel"></th><th class="prog">Σ {{ programs|length }} programs</th><th colspan="5"></th>
+        {% for y in years %}<th class="num" data-total="{{ y }}" title="Baseline {{ base[y]|number }}">{{ totals[y]|number }}</th>{% endfor %}
+        <th class="num" data-grand>{{ grand|number }}</th><th></th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for pr in programs %}
+      {% set row = cells[pr.id] %}
+      {% set total = row.values()|map(attribute='volume')|select('number')|sum %}
+      {% set btotal = row.values()|map(attribute='base')|select('number')|sum %}
+      <tr data-program="{{ pr.id }}" class="{{ 'reviewed' if pr.reviewed }}">
+        <td class="sel"><input type="checkbox" name="program" value="{{ pr.id }}" aria-label="Select {{ pr.code }}"></td>
+        <td class="prog"><a href="/t/fc_programs/{{ pr.id }}?back=/forecast/campaigns/{{ campaign.id }}"><strong>{{ pr.nameplate }}</strong><span>{{ pr.code }}{% if pr.platform %} · {{ pr.platform }}{% endif %}</span></a></td>
+        <td>{{ labels.customer_id.get(pr.customer_id, '') }}</td>
+        <td>{{ labels.region_id.get(pr.region_id, '') }}</td>
+        <td class="date">{{ pr.sop.strftime('%Y-%m') if pr.sop else '' }}</td>
+        <td class="date">{{ pr.eop.strftime('%Y-%m') if pr.eop else '' }}</td>
+        <td class="rev">{% if pr.reviewed %}<span class="tick" title="Reviewed">{{ icon('check') }}</span>{% endif %}</td>
+        {% for y in years %}
+          {% set c = row.get(y) %}
+          {% if c %}
+          <td class="num cell{{ ' changed' if c.volume != c.base }}{{ ' zero' if c.volume == 0 }}{{ ' noted' if notes.get(c.id) }}{{ ' ro' if c.id not in editable or not can_edit }}"
+              data-id="{{ c.id }}" data-year="{{ y }}" data-value="{{ c.volume if c.volume is not none else '' }}" data-base="{{ c.base if c.base is not none else '' }}"
+              tabindex="-1" title="Baseline {{ c.base|number if c.base is not none else '—' }}{% if notes.get(c.id) %} · {{ notes[c.id] }} comment{{ 's' if notes[c.id] > 1 }}{% endif %}">{{ c.volume|number }}</td>
+          {% else %}<td class="num cell ro empty" tabindex="-1"></td>{% endif %}
+        {% endfor %}
+        <td class="num strong" data-row-total>{{ total|number }}</td>
+        <td class="num delta {{ 'up' if total > btotal else 'down' if total < btotal else '' }}" data-row-delta data-base-total="{{ btotal }}">{% if btotal %}{{ '%+.1f'|format((total - btotal) / btotal * 100) }} %{% elif total %}new{% endif %}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  </div>
+
+  {% if can_edit or can_review %}
+  <div class="bulkbar" data-bulkbar hidden>
+    <span class="bulk-count"><strong data-count>0</strong> selected</span>
+    {% if can_edit %}
+    <span class="bulk-group">
+      <label class="sr" for="percent">Percentage</label>
+      <input id="percent" name="percent" class="num" inputmode="decimal" placeholder="+5 %" size="5">
+      <select name="from" aria-label="From year">{% for y in years %}<option {% if loop.first %}selected{% endif %}>{{ y }}</option>{% endfor %}</select>
+      <span>to</span>
+      <select name="to" aria-label="To year">{% for y in years %}<option {% if loop.last %}selected{% endif %}>{{ y }}</option>{% endfor %}</select>
+      <button class="secondary small" name="op" value="percent">Apply %</button>
+    </span>
+    {% if releases %}
+    <span class="bulk-group">
+      <select name="release_id" aria-label="Release to copy from">{% for r in releases %}<option value="{{ r.id }}">{{ r.name }}</option>{% endfor %}</select>
+      <button class="secondary small" name="op" value="copy">Copy</button>
+    </span>
+    {% endif %}
+    <button class="ghost small" name="op" value="restore" data-confirm="Put the baseline volumes back in the selected programs and years?">Restore baseline</button>
+    {% endif %}
+    {% if can_review %}
+    <span class="bulk-group">
+      <button class="primary small" name="op" value="review">{{ icon('check') }}Mark reviewed</button>
+      <button class="ghost small" name="op" value="unreview">Back to review</button>
+    </span>
+    {% endif %}
+  </div>
+  {% endif %}
+</form>
+{% else %}
+<div class="empty"><p class="empty-title">No programs here</p><p>{% if filters.values()|select|list %}Nothing matches the filters.{% else %}You have no programs in this campaign.{% endif %}</p></div>
+{% endif %}
+
+<aside class="drawer" data-drawer hidden aria-label="Comments">
+  <header><div><p class="eyebrow" data-drawer-year></p><h2 data-drawer-title>Comments</h2></div><button type="button" class="ghost" data-drawer-close aria-label="Close">{{ icon('close') }}</button></header>
+  <ol class="comments" data-comments></ol>
+  <form data-comment-form>
+    <textarea name="body" rows="3" placeholder="Why does this volume change?" aria-label="New comment"></textarea>
+    <button class="primary small">Add comment</button>
+  </form>
+</aside>
+{% endblock %}

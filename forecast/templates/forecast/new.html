@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% from "macros.html" import icon, csrf %}
+{% block title %}New campaign{% endblock %}
+{% block crumbs %}<a href="/">Home</a>{{ icon('chevron') }}<a href="/forecast">Forecast</a>{{ icon('chevron') }}<span>New campaign</span>{% endblock %}
+{% block content %}
+<div class="narrow">
+<header class="page-head"><div><p class="eyebrow">Forecast</p><h1>New campaign</h1>
+  <p class="lede">The programs and volumes of the release are copied into the campaign for the years you choose. The release itself never changes.</p></div></header>
+{% if releases %}
+<form method="post" class="card">
+  {{ csrf(web) }}
+  {% if errors and not errors.keys()|select('in', ['name', 'release_id', 'first_year', 'last_year', 'deadline'])|list %}<div class="notice notice-error">{{ errors.values()|join(' ') }}</div>{% endif %}
+  <div class="fields">
+    <div class="field wide{% if errors.name %} has-error{% endif %}"><label for="name">Name<span class="req">*</span></label>
+      <input id="name" name="name" value="{{ values.name or '' }}" placeholder="Budget 2028" required autofocus>
+      {% if errors.name %}<p class="error">{{ errors.name }}</p>{% endif %}</div>
+    <div class="field wide{% if errors.release_id %} has-error{% endif %}"><label for="release_id">Baseline release<span class="req">*</span></label>
+      <select id="release_id" name="release_id">{% for r in releases %}<option value="{{ r.id }}" {% if values.release_id|string == r.id|string %}selected{% endif %}>{{ r.name }} · {{ r.first_year }}–{{ r.last_year }}</option>{% endfor %}</select>
+      {% if errors.release_id %}<p class="error">{{ errors.release_id }}</p>{% endif %}</div>
+    {% for name, label in [('first_year', 'First year'), ('last_year', 'Last year')] %}
+    <div class="field{% if errors[name] %} has-error{% endif %}"><label for="{{ name }}">{{ label }}<span class="req">*</span></label>
+      <input id="{{ name }}" name="{{ name }}" value="{{ values[name] or '' }}" inputmode="numeric" class="num">
+      {% if errors[name] %}<p class="error">{{ errors[name] }}</p>{% endif %}</div>
+    {% endfor %}
+    <div class="field{% if errors.deadline %} has-error{% endif %}"><label for="deadline">Deadline<span class="req">*</span></label>
+      <input id="deadline" type="date" name="deadline" value="{{ values.deadline or '' }}">
+      {% if errors.deadline %}<p class="error">{{ errors.deadline }}</p>{% else %}<p class="help">Last day the sales team can change volumes.</p>{% endif %}</div>
+    <div class="field wide"><label for="notes">Notes for the team</label><textarea id="notes" name="notes" rows="3" data-autosize>{{ values.notes or '' }}</textarea></div>
+  </div>
+  <div class="savebar"><button class="primary">{{ icon('check') }}Create the campaign</button><a class="button ghost" href="/forecast">Cancel</a></div>
+</form>
+{% else %}
+<div class="empty"><p class="empty-title">There is no release yet</p><p><a href="/t/fc_releases/new">Create a release</a> and import its lines from a CSV first.</p></div>
+{% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+{% from "macros.html" import icon %}
+{% block title %}Metrics · {{ campaign.name }}{% endblock %}
+{% block head %}<link rel="stylesheet" href="/static/forecast/forecast.css">{% endblock %}
+{% block crumbs %}<a href="/">Home</a>{{ icon('chevron') }}<a href="/forecast">Forecast</a>{{ icon('chevron') }}<a href="/forecast/campaigns/{{ campaign.id }}">{{ campaign.name }}</a>{{ icon('chevron') }}<span>Metrics</span>{% endblock %}
+{% block content %}
+<header class="page-head">
+  <div><p class="eyebrow">Metrics</p><h1>{{ campaign.name }}</h1>
+    <p class="lede">How the review is going. Everything here is limited to the programs you can see.</p></div>
+  <a class="button primary" href="/forecast/campaigns/{{ campaign.id }}">{{ icon('grid') }}Open the grid</a>
+</header>
+<div class="stats">
+  <div class="stat-card"><span>Reviewed</span><strong>{{ (reviewed / total * 100)|round|int if total else 0 }} %</strong><progress max="{{ [total, 1]|max }}" value="{{ reviewed }}"></progress><span>{{ reviewed }} of {{ total }} programs</span></div>
+  <div class="stat-card"><span>Total volume</span><strong>{{ current|number }}</strong><span>baseline {{ base|number }}</span></div>
+  <div class="stat-card"><span>Against the baseline</span><strong class="{{ 'up' if current > base else 'down' if current < base else '' }}">{{ '%+.1f'|format((current - base) / base * 100) if base else '0.0' }} %</strong><span>{{ '+' if current > base }}{{ (current - base)|number }} vehicles</span></div>
+  <div class="stat-card"><span>Deadline</span><strong>{% if campaign.status == 'closed' %}Closed{% elif days_left is none %}—{% elif days_left < 0 %}{{ -days_left }} days late{% else %}{{ days_left }} days{% endif %}</strong><span>{{ campaign.deadline.strftime('%d %b %Y') }}</span></div>
+</div>
+
+<section class="card">
+  <h2>Volume per year</h2>
+  <div class="bars" role="img" aria-label="Current volume against the baseline for each year">
+    {% for r in by_year %}
+    <div class="bar-year">
+      <svg viewBox="0 0 40 120" preserveAspectRatio="none" aria-hidden="true">
+        {% set hb = ((r.base or 0) / peak * 116)|round(1) %}{% set hc = ((r.current or 0) / peak * 116)|round(1) %}
+        <rect class="bar-base" x="4" y="{{ 120 - hb }}" width="15" height="{{ hb }}" rx="2"/>
+        <rect class="bar-now" x="21" y="{{ 120 - hc }}" width="15" height="{{ hc }}" rx="2"/>
+      </svg>
+      <span class="bar-label">{{ r.year }}</span>
+      <span class="bar-value">{{ ((r.current or 0) / 1000)|round|int }}k</span>
+    </div>
+    {% endfor %}
+  </div>
+  <p class="legend"><span><i class="key key-base"></i>Baseline</span><span><i class="key key-now"></i>Campaign</span></p>
+</section>
+
+<div class="columns">
+  <section class="card">
+    <h2>By customer</h2>
+    <table class="data">
+      <thead><tr><th>Customer</th><th class="num">Programs</th><th>Reviewed</th><th class="num">Volume</th><th class="num">Change</th></tr></thead>
+      <tbody>
+        {% for r in by_customer %}
+        <tr>
+          <td>{{ customers.get(r.customer_id, '') }}</td>
+          <td class="num">{{ r.programs }}</td>
+          <td><progress max="{{ r.programs }}" value="{{ r.reviewed or 0 }}"></progress></td>
+          <td class="num">{{ r.current|number }}</td>
+          <td class="num delta {{ 'up' if (r.current or 0) > (r.base or 0) else 'down' if (r.current or 0) < (r.base or 0) else '' }}">{{ '%+.1f'|format(((r.current or 0) - r.base) / r.base * 100) if r.base else '—' }} %</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </section>
+  <section class="card">
+    <h2>Who is working</h2>
+    {% if people %}
+    <table class="data">
+      <thead><tr><th>Person</th><th class="num">Changes</th><th>Last change</th></tr></thead>
+      <tbody>{% for r in people %}<tr><td>{{ users.get(r.created_by, '') }}</td><td class="num">{{ r.changes }}</td><td>{{ r.last|ago }}</td></tr>{% endfor %}</tbody>
+    </table>
+    {% else %}<p class="muted">Nobody has changed a volume yet.</p>{% endif %}
+  </section>
+</div>
+
+<section class="card">
+  <h2>{{ icon('history') }}Latest changes</h2>
+  {% if recent %}
+  <ol class="activity">
+    {% for e in recent %}
+    <li><span><strong>{{ users.get(e.created_by, 'System') }}</strong> · {{ e.code|replace('_', ' ')|lower|capitalize }}{% if e.program_id %} · {{ program_names.get(e.program_id, '') }}{% endif %}{% if e.year %} · {{ e.year }}{% endif %}
+      {% if e.old_value is not none or e.new_value is not none %}<span class="change"><del>{{ e.old_value|number }}</del> → <ins>{{ e.new_value|number }}</ins></span>{% endif %}</span>
+      <time title="{{ e.created_at|display }}">{{ e.created_at|ago }}</time></li>
+    {% endfor %}
+  </ol>
+  <a class="more" href="/t/fc_events?f.campaign_id={{ campaign.id }}">The whole log</a>
+  {% else %}<p class="muted">No changes yet.</p>{% endif %}
+</section>
+{% endblock %}
