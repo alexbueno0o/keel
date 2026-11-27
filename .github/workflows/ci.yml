@@ -1,0 +1,123 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  quality:
+    name: Lint, types and tests (SQLite)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -e ".[dev]"
+      - run: ruff check .
+      - run: ruff format --check .
+      - run: mypy
+      - run: pytest --cov --cov-report=term-missing
+
+  postgresql:
+    name: Tests on PostgreSQL
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: keel
+          POSTGRES_PASSWORD: keel
+          POSTGRES_DB: keel
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U keel" --health-interval 2s --health-retries 30
+    env:
+      KEEL_TEST_DATABASE_URL: postgresql+psycopg://keel:keel@localhost:5432/keel
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -e ".[dev,postgres]"
+      - run: pytest
+
+  mysql:
+    name: Tests on MySQL
+    runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: root
+          MYSQL_DATABASE: keel
+          MYSQL_USER: keel
+          MYSQL_PASSWORD: keel
+        ports: ["3306:3306"]
+        options: --health-cmd "mysqladmin ping -h localhost" --health-interval 3s --health-retries 40
+    env:
+      KEEL_TEST_DATABASE_URL: mysql+pymysql://keel:keel@127.0.0.1:3306/keel?charset=utf8mb4
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -e ".[dev,mysql]"
+      - run: pytest
+
+  sqlserver:
+    name: Tests on SQL Server
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    services:
+      mssql:
+        image: mcr.microsoft.com/mssql/server:2022-latest
+        env:
+          ACCEPT_EULA: "Y"
+          MSSQL_SA_PASSWORD: Keel_2026_strong
+        ports: ["1433:1433"]
+    env:
+      KEEL_TEST_DATABASE_URL: mssql+pymssql://sa:Keel_2026_strong@localhost:1433/keel
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -e ".[dev,mssql]"
+      - name: Create the database
+        run: |
+          python - <<'PY'
+          import time, pymssql
+          for attempt in range(60):
+              try:
+                  conn = pymssql.connect(server="localhost", user="sa", password="Keel_2026_strong", autocommit=True)
+                  break
+              except pymssql.OperationalError:
+                  time.sleep(2)
+          conn.cursor().execute("IF DB_ID('keel') IS NULL CREATE DATABASE keel")
+          PY
+      - run: pytest
+
+  browser:
+    name: Browser tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -e ".[dev]"
+      - run: playwright install --with-deps chromium
+      - run: pytest -m e2e
