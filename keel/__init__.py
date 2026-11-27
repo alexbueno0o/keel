@@ -1,0 +1,46 @@
+"""Keel: declare the tables of a business app once and get screens, access control and audit on any SQL engine."""
+
+from keel.spec import (
+    Action,
+    App,
+    Field,
+    Has,
+    Menu,
+    Role,
+    Scope,
+    Table,
+    Through,
+    boolean,
+    choice,
+    date,
+    datetime,
+    decimal,
+    email,
+    integer,
+    longtext,
+    ref,
+    text,
+)
+
+__version__ = "1.0.0"
+__all__ = [
+    "Action",
+    "App",
+    "Field",
+    "Has",
+    "Menu",
+    "Role",
+    "Scope",
+    "Table",
+    "Through",
+    "boolean",
+    "choice",
+    "date",
+    "datetime",
+    "decimal",
+    "email",
+    "integer",
+    "longtext",
+    "ref",
+    "text",
+]
