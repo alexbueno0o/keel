@@ -1,0 +1,387 @@
+"""The platform described with its own vocabulary: catalog, identity and access, audit.
+
+Administrators manage all of it with the same screens as any other table.
+"""
+
+from __future__ import annotations
+
+from keel import admin
+from keel.spec import (
+    Action,
+    App,
+    Menu,
+    Role,
+    Table,
+    boolean,
+    choice,
+    datetime,
+    email,
+    integer,
+    longtext,
+    ref,
+    text,
+)
+
+OPERATORS = ("=", "!=", "in", "not in", "<", "<=", ">", ">=", "contains", "starts with", "is empty", "is not empty")
+
+catalog = [
+    Table(
+        "sys_apps",
+        "Apps",
+        [
+            text("code", required=True, unique=True, length=40),
+            text("name", required=True),
+            longtext("description"),
+            text("version", length=20),
+        ],
+        description="Applications installed on this platform",
+        order_by=("name",),
+        creatable=False,
+    ),
+    Table(
+        "sys_tables",
+        "Tables",
+        [
+            ref("app_id", "sys_apps", required=True),
+            text("name", required=True, unique=True, length=60),
+            text("title", required=True),
+            longtext("description"),
+        ],
+        description="Every table the apps declare, registered by the installer",
+        record_name=("title",),
+        order_by=("name",),
+        creatable=False,
+    ),
+    Table(
+        "sys_fields",
+        "Fields",
+        [
+            ref("table_id", "sys_tables", required=True),
+            text("name", required=True, length=60),
+            text("title", required=True),
+            text("type", required=True, length=20),
+            longtext("help"),
+        ],
+        description="Every field of every table: what row conditions can filter on",
+        record_name=("table_id", "title"),
+        list_columns=("table_id", "name", "title", "type"),
+        unique_together=(("table_id", "name"),),
+        order_by=("table_id", "name"),
+        creatable=False,
+    ),
+    Table(
+        "sys_actions",
+        "Actions",
+        [
+            ref("table_id", "sys_tables", required=True),
+            text("code", required=True, length=40),
+            text("title", required=True),
+            longtext("help"),
+        ],
+        description="Jobs and screens available on each table",
+        record_name=("table_id", "title"),
+        unique_together=(("table_id", "code"),),
+        order_by=("table_id", "code"),
+        creatable=False,
+    ),
+    Table(
+        "sys_menus",
+        "Menus",
+        [ref("app_id", "sys_apps", required=True), text("name", required=True), integer("position", default=0)],
+        description="Sidebar sections of each app",
+        record_name=("app_id", "name"),
+        order_by=("app_id", "position"),
+    ),
+    Table(
+        "sys_menu_items",
+        "Menu items",
+        [
+            ref("menu_id", "sys_menus", required=True),
+            text("name", required=True),
+            text("target", required=True, help="A table name, or a path such as /admin/matrix"),
+            integer("position", default=0),
+        ],
+        record_name=("menu_id", "name"),
+        order_by=("menu_id", "position"),
+    ),
+    Table(
+        "sys_outbox",
+        "Outbox",
+        [
+            email("recipient", required=True),
+            text("subject", required=True),
+            longtext("body"),
+            datetime("sent_at", readonly=True),
+        ],
+        description="Every message the platform sends, kept as a record",
+        record_name=("subject",),
+        list_columns=("recipient", "subject", "created_at", "sent_at"),
+        creatable=False,
+        editable=False,
+    ),
+]
+
+identity = [
+    Table(
+        "iam_users",
+        "Users",
+        [
+            email("email", required=True, unique=True),
+            text("name", required=True),
+            text("password_hash", hidden=True),
+            choice("status", ("active", "pending", "disabled"), required=True, default="active"),
+            boolean("is_superuser", title="Superuser", help="Sees and does everything, whatever the roles say"),
+            boolean("must_change_password", help="Asked for a new password at the next sign-in"),
+            integer("failed_logins", readonly=True),
+            datetime("locked_until", readonly=True),
+            datetime("last_login_at", title="Last sign-in", readonly=True),
+            datetime("password_changed_at", readonly=True),
+        ],
+        description="People who can sign in",
+        list_columns=("name", "email", "status", "is_superuser", "last_login_at"),
+        order_by=("name",),
+        actions=(
+            Action(
+                "invite",
+                "Send a password link",
+                run=admin.send_password_link,
+                help="Emails a one-time link to choose a new password",
+                confirm="Send a password link to this person?",
+            ),
+            Action("unlock", "Unlock", run=admin.unlock, help="Clears failed sign-ins and the temporary lock"),
+            Action(
+                "sign_out",
+                "Sign out everywhere",
+                run=admin.revoke_sessions,
+                help="Ends every open session of this person",
+                confirm="End every session of this person?",
+            ),
+            Action("access", "Explain access", view="/admin/explain?user={id}", operation="R"),
+        ),
+    ),
+    Table(
+        "iam_roles",
+        "Roles",
+        [
+            text("name", required=True, unique=True),
+            ref("app_id", "sys_apps", required=True),
+            longtext("description"),
+        ],
+        description="What a job can do in each table. Scopes narrow it down to rows",
+        list_columns=("name", "app_id", "description"),
+        order_by=("app_id", "name"),
+        actions=(Action("matrix", "Permission matrix", on="table", view="/admin/matrix", operation="R"),),
+    ),
+    Table(
+        "iam_permissions",
+        "Permissions",
+        [
+            ref("role_id", "iam_roles", required=True),
+            ref("table_id", "sys_tables", required=True),
+            text(
+                "operations",
+                required=True,
+                length=8,
+                help="Letters: C create, R read, U update, D delete, E export, A actions",
+            ),
+            text("actions", help="Action codes allowed with A, separated by commas. Empty means all"),
+            text("hidden_fields", help="Fields this role never sees, separated by commas"),
+            text("readonly_fields", help="Fields this role sees but cannot change, separated by commas"),
+        ],
+        description="One table and what the role may do with it",
+        record_name=("role_id", "table_id"),
+        list_columns=("role_id", "table_id", "operations", "actions", "hidden_fields", "readonly_fields"),
+        unique_together=(("role_id", "table_id"),),
+        order_by=("role_id", "table_id"),
+        before_save=admin.check_permission,
+    ),
+    Table(
+        "iam_scopes",
+        "Scopes",
+        [
+            ref("role_id", "iam_roles", required=True),
+            text("name", required=True),
+            longtext("description"),
+        ],
+        description="A role applied to a slice of the data. A scope without conditions sees every row",
+        record_name=("role_id", "name"),
+        unique_together=(("role_id", "name"),),
+        order_by=("role_id", "name"),
+    ),
+    Table(
+        "iam_conditions",
+        "Conditions",
+        [
+            ref("scope_id", "iam_scopes", required=True),
+            ref("field_id", "sys_fields", required=True),
+            choice("operator", OPERATORS, required=True, default="="),
+            text("value", help="Use {me} for the person signed in. Lists are separated by commas"),
+        ],
+        description="Row filters of a scope. Conditions of one scope are combined with AND",
+        record_name=("scope_id", "field_id"),
+        list_columns=("scope_id", "field_id", "operator", "value"),
+        order_by=("scope_id", "id"),
+        before_save=admin.check_condition,
+    ),
+    Table(
+        "iam_assignments",
+        "Assignments",
+        [
+            ref("user_id", "iam_users", required=True),
+            ref("scope_id", "iam_scopes", required=True),
+            datetime("valid_from", help="Empty means from now"),
+            datetime("valid_to", help="Empty means with no end"),
+            text("note"),
+        ],
+        description="Who holds each scope. Several scopes of one person are combined with OR",
+        record_name=("user_id", "scope_id"),
+        list_columns=("user_id", "scope_id", "valid_from", "valid_to", "note"),
+        unique_together=(("user_id", "scope_id"),),
+        order_by=("user_id", "scope_id"),
+    ),
+    Table(
+        "iam_requests",
+        "Access requests",
+        [
+            ref("user_id", "iam_users", required=True, readonly=True),
+            ref("role_id", "iam_roles", title="Requested role"),
+            longtext("message", readonly=True),
+            choice("status", ("pending", "approved", "rejected"), required=True, default="pending", readonly=True),
+            ref("scope_id", "iam_scopes", title="Granted scope", readonly=True),
+            ref("decided_by", "iam_users", readonly=True),
+            datetime("decided_at", readonly=True),
+        ],
+        description="People who registered and are waiting for access",
+        record_name=("user_id",),
+        list_columns=("user_id", "role_id", "status", "created_at", "decided_by"),
+        creatable=False,
+        actions=(
+            Action(
+                "approve",
+                "Approve",
+                run=admin.approve_request,
+                inputs=(ref("scope_id", "iam_scopes", title="Scope to grant", required=True),),
+                checks=(admin.is_pending,),
+                help="Activates the account and assigns the scope",
+            ),
+            Action(
+                "reject",
+                "Reject",
+                run=admin.reject_request,
+                checks=(admin.is_pending,),
+                confirm="Reject this request? The account stays disabled.",
+                danger=True,
+            ),
+        ),
+    ),
+    Table(
+        "iam_sessions",
+        "Sessions",
+        [
+            ref("user_id", "iam_users", required=True),
+            text("token_hash", hidden=True, length=64),
+            text("csrf", hidden=True, length=64),
+            datetime("expires_at"),
+            datetime("last_seen_at"),
+            datetime("revoked_at"),
+            text("ip", length=45),
+            text("user_agent"),
+        ],
+        description="Every sign-in, open or closed",
+        record_name=("user_id", "ip"),
+        list_columns=("user_id", "created_at", "last_seen_at", "expires_at", "revoked_at", "ip"),
+        creatable=False,
+        editable=False,
+    ),
+    Table(
+        "iam_tokens",
+        "One-time links",
+        [
+            ref("user_id", "iam_users", required=True),
+            choice("purpose", ("password",), required=True),
+            text("token_hash", hidden=True, length=64),
+            datetime("expires_at"),
+            datetime("used_at"),
+        ],
+        record_name=("user_id", "purpose"),
+        creatable=False,
+        editable=False,
+    ),
+]
+
+audit = [
+    Table(
+        "aud_events",
+        "Audit trail",
+        [
+            text("event", required=True, length=40),
+            text("table_name", length=60),
+            integer("record_id"),
+            longtext("changes"),
+            text("ip", length=45),
+        ],
+        description="Who did what and when, field by field",
+        record_name=("event", "table_name"),
+        list_columns=("created_at", "created_by", "event", "table_name", "record_id"),
+        search=("event", "table_name"),
+        creatable=False,
+        editable=False,
+    ),
+    Table(
+        "aud_timings",
+        "Page timings",
+        [
+            text("method", length=8),
+            text("path", required=True),
+            integer("status"),
+            integer("ms", title="Milliseconds"),
+            integer("queries"),
+        ],
+        description="How long each page took to answer and how many queries it ran",
+        record_name=("method", "path"),
+        list_columns=("created_at", "created_by", "method", "path", "status", "ms", "queries"),
+        creatable=False,
+        editable=False,
+    ),
+]
+
+ADMIN_TABLES = [t.name for t in catalog + identity + audit]
+
+app = App(
+    "core",
+    "Administration",
+    catalog + identity + audit,
+    description="Users, roles, scopes, audit trail and the catalog of every app",
+    roles=(
+        Role("Administrator", {name: "CRUDEA" for name in ADMIN_TABLES}, "Manages people, roles and the catalog"),
+        Role(
+            "Auditor",
+            {name: "RE" for name in ADMIN_TABLES if name != "iam_tokens"},
+            "Reads the audit trail and how access is configured",
+        ),
+    ),
+    menus=(
+        Menu(
+            "Access",
+            (
+                "iam_users",
+                "iam_roles",
+                "iam_scopes",
+                "iam_assignments",
+                "iam_requests",
+                ("Permission matrix", "/admin/matrix"),
+                ("Explain access", "/admin/explain"),
+            ),
+        ),
+        Menu("Audit", ("aud_events", "iam_sessions", "sys_outbox", "aud_timings")),
+        Menu(
+            "System", (("Health", "/admin/system"), "sys_apps", "sys_tables", "sys_fields", "sys_actions", "sys_menus")
+        ),
+    ),
+    home="/admin/system",
+    screens={
+        "/admin/matrix": ("Permission matrix", "iam_permissions"),
+        "/admin/explain": ("Explain access", "iam_assignments"),
+        "/admin/system": ("Health", "sys_apps"),
+    },
+)
