@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% from "macros.html" import icon %}
+{% block title %}Board{% endblock %}
+{% block head %}<link rel="stylesheet" href="/static/delivery/board.css"><script src="/static/delivery/board.js" defer></script>{% endblock %}
+{% block crumbs %}<a href="/">Home</a>{{ icon('chevron') }}<span>Board</span>{% endblock %}
+{% block content %}
+<header class="page-head">
+  <div>
+    <p class="eyebrow">Delivery{% if sprint %} · {{ sprint.starts_on.strftime('%d %b') }} – {{ sprint.ends_on.strftime('%d %b') }}{% endif %}</p>
+    <h1>{{ sprint.name if sprint else 'Board' }}{% if sprint %} <span class="pill pill-{{ 'open' if sprint.status == 'active' else 'pending' if sprint.status == 'planned' else 'closed' }}">{{ sprint.status|capitalize }}</span>{% endif %}</h1>
+    {% if sprint and sprint.goal %}<p class="lede">{{ sprint.goal }}</p>{% endif %}
+  </div>
+  <div class="row-end">
+    {% if sprints|length > 1 %}
+    <form method="get" action="/delivery"><select name="sprint" aria-label="Sprint" data-autosubmit>
+      {% for s in sprints %}<option value="{{ s.id }}" {% if sprint and s.id == sprint.id %}selected{% endif %}>{{ s.name }}</option>{% endfor %}
+    </select></form>
+    {% endif %}
+    <a class="button secondary" href="/t/dv_items?f.status=backlog">Backlog <span class="count">{{ backlog }}</span></a>
+    {% if web.principal.can('dv_items', 'C') %}<a class="button primary" href="/t/dv_items/new{% if sprint %}?f.sprint_id={{ sprint.id }}{% endif %}" data-shortcut="n">{{ icon('plus') }}New item</a>{% endif %}
+  </div>
+</header>
+{% if sprint %}
+<div class="sprint-meter">
+  <progress max="{{ [points, 1]|max }}" value="{{ done }}"></progress>
+  <span><strong>{{ done }}</strong> of {{ points }} points done</span>
+</div>
+<div class="board" data-board data-movable="{{ 'true' if can_move else 'false' }}">
+  {% for status, items in columns.items() %}
+  <section class="lane" data-lane="{{ status }}" aria-label="{{ status|capitalize }}">
+    <h2>{{ {'todo': 'To do', 'doing': 'In progress', 'review': 'In review', 'done': 'Done'}[status] }}<span class="count" data-lane-count>{{ items|length }}</span></h2>
+    <ol>
+      {% for item in items %}
+      <li class="ticket kind-{{ item.kind }} prio-{{ item.priority }}" data-item="{{ item.id }}" {% if can_move %}draggable="true"{% endif %} tabindex="0">
+        <a href="/t/dv_items/{{ item.id }}?back=/delivery?sprint={{ sprint.id }}">{{ item.title }}</a>
+        <p class="ticket-meta">
+          <span class="pill">{{ item.kind }}</span>
+          {% if item.priority in ('high', 'urgent') %}<span class="pill prio">{{ item.priority }}</span>{% endif %}
+          {% if item.app_id %}<span class="muted">{{ apps.get(item.app_id, '') }}</span>{% endif %}
+          <span class="spacer"></span>
+          {% if item.points %}<span class="points" title="Points">{{ item.points }}</span>{% endif %}
+          {% if item.assignee_id %}<span class="avatar small" title="{{ people.get(item.assignee_id, '') }}">{{ people.get(item.assignee_id, '')|initials }}</span>{% endif %}
+        </p>
+      </li>
+      {% endfor %}
+    </ol>
+  </section>
+  {% endfor %}
+</div>
+{% if can_move %}<p class="muted board-help">Drag a card to another column, or focus it and press <kbd>←</kbd> <kbd>→</kbd>.</p>{% endif %}
+{% else %}
+<div class="empty"><p class="empty-title">No sprint yet</p><p><a href="/t/dv_sprints/new">Plan the first one</a>.</p></div>
+{% endif %}
+{% endblock %}
