@@ -1,0 +1,8 @@
+{
+  "name": "Keel",
+  "image": "mcr.microsoft.com/devcontainers/python:3.12",
+  "postCreateCommand": "pip install -e '.[dev]'",
+  "postStartCommand": "keel demo",
+  "forwardPorts": [8000],
+  "portsAttributes": { "8000": { "label": "Keel", "onAutoForward": "openPreview" } }
+}

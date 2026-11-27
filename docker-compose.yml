@@ -1,0 +1,25 @@
+# The demo on PostgreSQL: docker compose up, then open http://localhost:8000
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: keel
+      POSTGRES_PASSWORD: keel
+      POSTGRES_DB: keel
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "keel"]
+      interval: 2s
+      retries: 20
+
+  app:
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      KEEL_DATABASE_URL: postgresql+psycopg://keel:keel@db/keel
+      KEEL_DEMO: "true"
+      KEEL_BASE_URL: http://localhost:8000
+    command: sh -c "keel install --yes --demo && keel serve --host 0.0.0.0"
+    ports:
+      - "8000:8000"

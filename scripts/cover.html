@@ -1,0 +1,36 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><style>
+@font-face { font-family: Plex; src: url("../keel/web/static/fonts/plex-sans-600.woff2"); font-weight: 600; }
+@font-face { font-family: Plex; src: url("../keel/web/static/fonts/plex-sans-400.woff2"); font-weight: 400; }
+html, body { margin: 0; }
+body { width: 1600px; height: 820px; overflow: hidden; font-family: Plex, sans-serif; color: #fff;
+  background: radial-gradient(120% 90% at 0% 0%, #1c3150 0%, #0f1b2a 50%, #060d16 100%); position: relative; }
+svg.lines { position: absolute; inset: 0; }
+svg.lines path { fill: none; stroke: rgb(255 255 255 / 8%); stroke-width: 1.2; stroke-dasharray: 6 10; }
+svg.lines path:nth-child(3n) { stroke: rgb(226 86 29 / 40%); stroke-dasharray: none; }
+.text { position: absolute; left: 90px; top: 150px; width: 520px; }
+.mark { display: flex; align-items: center; gap: 16px; font-size: 44px; font-weight: 600; letter-spacing: -0.02em; }
+h1 { font-size: 46px; line-height: 1.12; letter-spacing: -0.02em; margin: 40px 0 22px; font-weight: 600; }
+p { color: #b7c4d3; font-size: 21px; line-height: 1.5; margin: 0; }
+.tags { margin-top: 34px; display: flex; flex-wrap: wrap; gap: 10px; }
+.tags span { border: 1px solid rgb(255 255 255 / 18%); border-radius: 99px; padding: 6px 14px; font-size: 15px; color: #dbe3ec; }
+.shot { position: absolute; border-radius: 12px; box-shadow: 0 30px 80px rgb(0 0 0 / 55%), 0 0 0 1px rgb(255 255 255 / 10%); }
+.a { width: 900px; left: 690px; top: 70px; }
+.b { width: 560px; left: 640px; top: 470px; }
+.c { width: 520px; left: 1180px; top: 420px; }
+</style></head><body>
+<svg class="lines" viewBox="0 0 1600 820" preserveAspectRatio="none"></svg>
+<div class="text">
+  <div class="mark"><svg width="56" height="56" viewBox="0 0 32 32"><rect width="32" height="32" rx="8" fill="#e2561d"/><path d="M5 9.5h22l-2.2 4.2H7.2z" fill="#fff"/><path d="M8.2 15.6h15.6l-2.2 4.2H10.4z" fill="#fff" opacity=".8"/><path d="M11.4 21.7h9.2l-2.2 4.2h-4.8z" fill="#fff" opacity=".6"/></svg>Keel</div>
+  <h1>Declare a table once.<br>Get screens, access and audit.</h1>
+  <p>A metadata-driven kernel for business apps, with roles and row-level scopes managed as data, on any SQL engine.</p>
+  <div class="tags"><span>SQLite</span><span>PostgreSQL</span><span>SQL Server</span><span>MySQL</span></div>
+</div>
+<img class="shot a" src="../docs/img/grid.png">
+<img class="shot b" src="../docs/img/explain.png">
+<img class="shot c" src="../docs/img/board.png">
+<script>
+  document.querySelector("svg.lines").innerHTML = Array.from({ length: 18 }, (_, i) =>
+    `<path d="M-60 ${60 + i * 46} C 300 ${-20 + i * 44}, 700 ${240 + i * 44}, 1000 ${110 + i * 45} S 1500 ${40 + i * 47}, 1700 ${150 + i * 44}"/>`).join("");
+</script>
+</body></html>
