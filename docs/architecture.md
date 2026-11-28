@@ -93,11 +93,14 @@ Web pages wrap each write in a savepoint, so a rejected save rolls back cleanly 
 
 - **One transaction per request.** The `open_web` dependency opens it, loads the session and the principal, and commits only if the page succeeds, before the response leaves. Pages take it through `anyone` or `signed_in`.
 - **Universal pages** in `pages_tables.py` serve any table: `/t/{table}` (list), `/t/{table}/new`, `/t/{table}/{id}`, archive and restore, `/t/{table}/actions/{code}`, `/t/{table}/{id}/actions/{code}`, `/t/{table}/options` (searchable dropdowns) and `/t/{table}/export.{csv,xlsx}`.
-- **Apps add routers** for their own screens and reuse the same context, templates and macros.
+- **One layout for every screen.** A top bar with the path, the time the page took and the palette; a head that says what the page is (table, record, new record, view, action), its name and a line about it, with the buttons always on the right; then the data, which gets the rest of the height. Lists scroll inside their frame, so the header row, the filters and the pager stay in sight. The sidebar hides with `[` and remembers it; menu groups fold and a filter finds an item among many.
+- **The path follows the tree** (`trail.py`). A record hangs from its parent reference (declared with `parent`, or the first required one), so a scope shows *Home › Administration › Roles › Sales manager › Scopes › Northwind*, however the person got there. A list filtered by its parent shows that parent in the path and pins the filter; going up removes it. Lists pass `back` to the records they open, so saving returns to the same page, sort and filters.
+- **Filters in the column headers** (`filters.py`): text contains, numbers with `>`, `<`, `=` and `a..b`, dates by year, month or day with the same operators, choices and yes/no as lists, references by name or `#id`. They are plain query parameters (`c.name`), so a filtered list is a link.
+- **Apps add routers** for their own screens and reuse the same context, head, trail, templates and macros. An app's `logo`, `stylesheet` and `favicon.svg` dress its pages; when it is the only app installed they dress the sign-in page too.
 - **Templates** are Jinja with a shared `macros.html` for widgets, cells and icons. Apps can override any template by shipping one with the same name.
 - **JavaScript** is small and progressive: HTMX for lists, `keel.js` for the palette, dropdowns, dialogs, shortcuts and toasts, and one script per app screen that needs more.
 - **Security.** Double-submit CSRF token on every form and HTMX call, sessions as random tokens stored as SHA-256, Argon2id passwords, lockout after repeated failures, strict CSP with no inline scripts or styles, `SameSite=Lax` cookies, local redirects only.
-- **Measurements.** A middleware times each page, counts its queries and stores them in `aud_timings` off the request thread. The Health page lists the slowest ones.
+- **Measurements.** A middleware times each page, counts its queries and stores them in `aud_timings` off the request thread. Every page shows its own time and query count in the top bar; the Health page lists the slowest ones.
 
 ## Installer (`keel/installer.py`)
 

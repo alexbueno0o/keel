@@ -48,7 +48,7 @@ campaigns = Table(
 From that, Keel builds:
 
 - **The schema on any engine.** Tables, foreign keys, unique constraints and indexes for SQLite, PostgreSQL, MySQL, SQL Server and Oracle, with the house columns every table gets: `id`, `created_at/by`, `updated_at/by`, `version` and `archived`.
-- **The screens.** A list with search, filters, sorting, paging and Excel or CSV export; a record page with grouped fields, searchable dropdowns, related records, history and actions; all keyboard-friendly, with a command palette on <kbd>Ctrl K</kbd>.
+- **The screens.** A dense list built for people who spend the day in it: a filter in every column header, sorting by clicking a header, the count and the pages always in sight at the top, Excel or CSV export of what is on screen. A record page with grouped fields, searchable dropdowns, the records linked to it, its history, its actions and *Duplicate*. A path that follows the tree of parents, a sidebar that hides to give the data the whole width, menus that fold, a command palette on <kbd>Ctrl K</kbd> and the server time of every page in the corner.
 - **The rules.** Required fields, types, ranges, choices, unique values and combinations, references the person can actually see, and your own hooks before and after saving.
 - **The trail.** Every write is versioned against lost updates and recorded field by field: who, when, what it was and what it became.
 
@@ -140,9 +140,10 @@ keel/
   registry.py    apps to one SQLAlchemy schema, checked when the app starts
   access.py      grants, scopes and row filters
   crud.py        universal reads and writes: validation, scope checks, versions, audit
+  filters.py     the filters typed in column headers, read the way people write them
   installer.py   plan, apply, check and uninstall on any engine
   core.py        the platform described with its own vocabulary
-  web/           FastAPI pages, Jinja templates, HTMX and a little plain JavaScript
+  web/           FastAPI pages, the path through the tree, Jinja templates, HTMX and a little JavaScript
 forecast/        the reference app: campaigns, grid, metrics, CSV import
 delivery/        a small second app: sprints and a board
 tests/           pytest for every layer, Playwright for the browser
@@ -159,8 +160,8 @@ More detail in [docs/architecture.md](docs/architecture.md). To build your own a
 
 ```bash
 pip install -e ".[dev]" && playwright install chromium
-pytest                 # 129 tests: access, writes, installer, web flows, both apps
-pytest -m e2e          # the app in Chromium: keyboard grid, palette, board, phone layout
+pytest                 # 134 tests: access, writes, installer, web flows, both apps
+pytest -m e2e          # the app in Chromium: keyboard grid, palette, board, filters, and every screen at five sizes
 KEEL_TEST_DATABASE_URL=postgresql+psycopg://… pytest   # the same suite on another engine
 ```
 

@@ -80,9 +80,10 @@ The installer creates the three tables, registers them in the catalog, creates b
 
 ## 3. What you get without writing more
 
-- Lists with search, filters on `fuel` and `in_service`, sorting, paging and exports.
-- Record pages with a searchable dropdown for sites and drivers, help texts and grouped fields.
-- *Related* on every vehicle: its bookings, with a button to add one already linked.
+- Lists with a filter in every column header (`>100`, `2026-03`, a name or `#12` for references), sorting by clicking a header, paging at the top and exports of what is on screen.
+- Record pages with a searchable dropdown for sites and drivers, help texts, grouped fields and *Duplicate*.
+- *Linked records* on every vehicle: its bookings, with a button to add one already linked.
+- A path that follows the tree: a booking shows *Home › Fleet › Vehicles › the vehicle › Bookings › the booking*, because bookings hang from their vehicle. Declare `parent="vehicle_id"` when the first required reference is not the right one, or `parent=""` for a table that stands on its own.
 - The *Give it back* action with a date input, on each booking.
 - Drivers only see their own bookings, because of `{me}`, and nobody can book for someone else and then lose sight of the record: the write would land outside their scope and is refused.
 - History on every record and an entry in the audit trail for each change.
@@ -93,6 +94,7 @@ Add a FastAPI router and templates to the app. Pages receive the same `Web` cont
 
 ```python
 from fastapi import APIRouter, Depends
+from keel.web import trail
 from keel.web.kernel import Web, signed_in
 
 router = APIRouter(prefix="/fleet")
@@ -102,10 +104,23 @@ router = APIRouter(prefix="/fleet")
 def overview(web: Web = Depends(signed_in)):
     web.need("fl_vehicles")
     vehicles = web.repo.page("fl_vehicles", filters={"in_service": "1"}, size=200).rows
-    return web.render("fleet/overview.html", vehicles=vehicles)
+    return web.render("fleet/overview.html", trail=trail.app_home(web, "fleet"), vehicles=vehicles)
 ```
 
-Then set `router=router`, `templates=...`, `home="/fleet"` and `screens={"/fleet": ("Overview", "fl_vehicles")}` on the `App`. Forecast is a larger example of the same pattern, with a keyboard grid, bulk actions and metrics.
+The template uses the same head as every other page, so the buttons sit where people expect them:
+
+```html
+{% extends "base.html" %}
+{% from "macros.html" import head, icon %}
+{% block content %}
+{% call head('app', 'Fleet', 'Vehicles in service and who has them today.') %}
+  <a class="button primary" href="/t/fl_bookings/new">{{ icon('plus') }}Book</a>
+{% endcall %}
+...
+{% endblock %}
+```
+
+Then set `router=router`, `templates=...`, `home="/fleet"` and `screens={"/fleet": ("Overview", "fl_vehicles")}` on the `App`. A screen that belongs to a record, such as a planner for one vehicle, takes `trail.view(web, "fl_vehicles", "Planner", url, vehicle)` and is reached from an `Action` with `view=`, so the list stays the first screen of every table. Give the app a `logo` (SVG paths on a 32 × 32 grid), a `stylesheet` and a `favicon.svg` in its static folder and its pages wear them. Forecast is a larger example, with a keyboard grid, bulk actions and metrics; Ferry, a separate repository, is a whole product built this way.
 
 ## Checklist
 

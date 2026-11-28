@@ -2,6 +2,18 @@
 
 ## 1.1.0
 
+A layout for people who spend the day in it: the data gets the screen.
+
+- Lists filter in each column header (text, numbers and dates with operators, choices, references by name or id), sort by clicking a header with the direction always visible, and keep the count, the pages and the page size at the top. The header row and the filters stay in sight while the rows scroll.
+- Every page has the same head: what it is (table, record, new record, view, action), its name, one line about it and its buttons on the right.
+- The path follows the tree of parents (`Table.parent`) and returns to the exact list a record was opened from; saving goes back there too.
+- The sidebar hides and remembers it, menu groups fold and remember it, and a filter finds an item among many.
+- Records show the tables linked to them and through which field, and can be duplicated.
+- Every page shows the time it took and its query count.
+- The Forecast grid fills the screen, with its filters in the header, options that narrow with the other filters, and the bulk actions in its bar. The Delivery board has four equal lanes that scroll on their own.
+- Apps can bring a `logo`, a `stylesheet` and a favicon; a single installed app also dresses the sign-in page.
+- The command palette waits for its list before acting on Enter.
+- Browser tests check every main screen at five sizes for overflow, overlaps and off-centre text.
 - Apps declare their demo accounts; the sign-in page lists the ones of the installed apps.
 - The sign-in pitch lives in `auth/pitch.html`, so an app built on Keel can replace it.
 - People who can open a single app land on it instead of the launcher.
