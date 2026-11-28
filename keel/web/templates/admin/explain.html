@@ -1,16 +1,10 @@
 {% extends "base.html" %}
-{% from "macros.html" import icon %}
+{% from "macros.html" import icon, head %}
 {% block title %}Explain access{% endblock %}
-{% block crumbs %}<a href="/">Home</a>{{ icon('chevron') }}<span>Explain access</span>{% endblock %}
 {% block content %}
-<header class="page-head">
-  <div>
-    <h1>Explain access</h1>
-    <p class="lede">Pick a person and a table to see exactly what they can do there, which rows they see and why.</p>
-  </div>
-</header>
-<form class="toolbar card" method="get" action="/admin/explain">
-  <div class="combo grow" data-combo data-source="/t/iam_users/options" data-submit>
+{% call head('view', 'Explain access', 'Pick a person and a table: what they can do there, which rows they see and why.') %}{% endcall %}
+<form class="toolbar card filterbar" method="get" action="/admin/explain">
+  <div class="combo person" data-combo data-source="/t/iam_users/options" data-submit>
     <input type="hidden" name="user" value="{{ user_id or '' }}">
     <input type="text" class="combo-input" value="{{ user_label }}" placeholder="Person" aria-label="Person" role="combobox" aria-expanded="false" autocomplete="off">
     <ul class="combo-list" role="listbox" hidden></ul>

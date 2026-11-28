@@ -1,21 +1,15 @@
 {% extends "base.html" %}
-{% from "macros.html" import icon %}
+{% from "macros.html" import icon, head %}
 {% block title %}Permission matrix{% endblock %}
-{% block crumbs %}<a href="/">Home</a>{{ icon('chevron') }}<a href="/t/iam_roles">Roles</a>{{ icon('chevron') }}<span>Permission matrix</span>{% endblock %}
+{% block layout %}fill{% endblock %}
 {% block content %}
-<header class="page-head">
-  <div>
-    <h1>Permission matrix</h1>
-    <p class="lede">What each role can do in each table. {% if editable %}Click a letter to switch it on or off; it applies at the next page load.{% endif %}</p>
+{% call head('view', 'Permission matrix', 'What each role can do in each table of an app.' ~ (' Click a letter to switch it on or off.' if editable else '')) %}
+  <div class="segmented" role="tablist" aria-label="App">
+    {% for c, a in web.registry.apps.items() %}<a href="?app={{ c }}" {% if c == code %}aria-current="page"{% endif %}>{{ a.title }}</a>{% endfor %}
   </div>
-  <div class="row-end">
-    <div class="segmented" role="tablist">
-      {% for c, a in web.registry.apps.items() %}<a href="?app={{ c }}" {% if c == code %}aria-current="page"{% endif %}>{{ a.title }}</a>{% endfor %}
-    </div>
-  </div>
-</header>
+{% endcall %}
 {% if roles %}
-<div class="table-wrap">
+<div class="fill-area"><div class="table-scroll rounded">
 <table class="data matrix">
   <thead><tr><th scope="col">Table</th>{% for r in roles %}<th scope="col"><a href="/t/iam_roles/{{ r.id }}">{{ r.name }}</a></th>{% endfor %}</tr></thead>
   <tbody>
@@ -28,7 +22,7 @@
   </tbody>
 </table>
 </div>
-<p class="legend">{% for letter, name in operations.items() %}<span><b>{{ letter }}</b> {{ name }}</span>{% endfor %}</p>
+<p class="legend">{% for letter, name in operations.items() %}<span><b>{{ letter }}</b> {{ name }}</span>{% endfor %}</p></div>
 {% else %}
 <div class="empty"><p class="empty-title">This app has no roles</p><p><a href="/t/iam_roles/new">Create one</a> to start.</p></div>
 {% endif %}

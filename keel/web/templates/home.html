@@ -1,39 +1,39 @@
 {% extends "base.html" %}
-{% from "macros.html" import icon %}
+{% from "macros.html" import icon, head %}
 {% block title %}Home{% endblock %}
-{% block crumbs %}<span>Home</span>{% endblock %}
 {% block content %}
-<header class="page-head hero">
-  <div>
-    <p class="eyebrow">{{ settings.company }}</p>
-    <h1>Hello, {{ web.user.name.split(' ')[0] }}</h1>
-    <p class="lede">Pick an app, or press <kbd>Ctrl K</kbd> to jump anywhere.</p>
-  </div>
-</header>
+{% call head('home', 'Hello, ' ~ web.user.name.split(' ')[0], 'Open an app, or press Ctrl K to jump to any table, screen or action.') %}{% endcall %}
 {% if pending %}
-<a class="notice notice-action" href="/t/iam_requests?f.status=pending"><strong>{{ pending }}</strong> {{ 'person is' if pending == 1 else 'people are' }} waiting for access. Review the requests {{ icon('chevron') }}</a>
+<a class="notice notice-action" href="/t/iam_requests?f.status=pending">{{ icon('user') }}<strong>{{ pending }}</strong> {{ 'person is' if pending == 1 else 'people are' }} waiting for access. Review the requests {{ icon('chevron') }}</a>
 {% endif %}
 <div class="apps">
   {% for a in nav.apps %}
   {% set app = web.registry.apps[a.code] %}
-  <a class="app-card app-{{ a.code }}" href="{{ a.url }}">
+  <a class="app-card app-{{ a.code }}" href="{{ a.url }}" title="{{ app.description }}">
     <span class="app-mark">{{ a.title[:1] }}</span>
     <span class="app-title">{{ a.title }}</span>
-    <span class="app-text">{{ app.description }}</span>
     <span class="app-meta">{{ app.tables|selectattr('name', 'in', web.registry.specs)|list|length }} tables</span>
+    <span class="app-text">{{ app.description }}</span>
   </a>
   {% else %}
   <div class="empty"><p class="empty-title">No apps for you yet</p><p>An administrator has to give you a role first.</p></div>
   {% endfor %}
 </div>
 <section class="card">
-  <h2>{{ icon('history') }}Your recent activity</h2>
+  <h2>{{ icon('history') }}Your recent activity<small>{{ recent|length }}</small></h2>
   {% if recent %}
-  <ol class="activity">
+  <table class="data">
+    <thead><tr><th>What</th><th>Where</th><th class="num">When</th></tr></thead>
+    <tbody>
     {% for e in recent %}
-    <li><span>{{ e.event|event|capitalize }}{% if e.table_name and e.table_name in web.registry.specs %} · {% if e.record_id and web.principal.can(e.table_name, 'R') %}<a href="/t/{{ e.table_name }}/{{ e.record_id }}">{{ web.registry.spec(e.table_name).title }} #{{ e.record_id }}</a>{% else %}{{ web.registry.spec(e.table_name).title }}{% endif %}{% endif %}</span><time title="{{ e.created_at|display }}">{{ e.created_at|ago }}</time></li>
+    <tr>
+      <td>{{ e.event|event|capitalize }}</td>
+      <td>{% if e.table_name and e.table_name in web.registry.specs %}{% if e.record_id and web.principal.can(e.table_name, 'R') %}<a href="/t/{{ e.table_name }}/{{ e.record_id }}">{{ web.registry.spec(e.table_name).title }} #{{ e.record_id }}</a>{% else %}{{ web.registry.spec(e.table_name).title }}{% endif %}{% endif %}</td>
+      <td class="num"><time title="{{ e.created_at|display }}">{{ e.created_at|ago }}</time></td>
+    </tr>
     {% endfor %}
-  </ol>
+    </tbody>
+  </table>
   {% else %}<p class="muted">Nothing yet. Your changes will show up here.</p>{% endif %}
 </section>
 {% endblock %}

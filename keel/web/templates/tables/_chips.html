@@ -1,0 +1,9 @@
+{% from "macros.html" import icon %}
+{% for chip in chips %}
+  {% if chip.pinned %}
+  <a class="chip pinned" href="{{ chip.url }}" title="This list belongs to {{ chip.value }}. Go up in the path to see every {{ spec.title|lower }} record.">{{ icon('lock') }}{{ chip.label }}: <strong>{{ chip.value }}</strong></a>
+  {% else %}
+  <a class="chip" href="/t/{{ spec.name }}{{ chip.clear }}" title="Remove this filter">{{ chip.label }}: <strong>{{ chip.value }}</strong>{{ icon('close') }}</a>
+  {% endif %}
+{% endfor %}
+{% if column_filters %}<a class="chip clear" href="/t/{{ spec.name }}{{ qs(fixed) }}" title="Clear the filters typed in the column headers">{{ icon('filter') }}{{ column_filters|length }} column filter{{ 's' if column_filters|length > 1 }}{{ icon('close') }}</a>{% endif %}

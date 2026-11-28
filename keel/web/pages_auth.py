@@ -16,6 +16,7 @@ from keel.db import new_id, now
 from keel.errors import NotFound
 from keel.mail import queue
 from keel.security import hash_password, password_problem, verify_password
+from keel.web import trail
 from keel.web.kernel import SESSION_COOKIE, Web, anyone, form_of, signed_in
 
 router = APIRouter()
@@ -220,7 +221,11 @@ def account_context(web: Web) -> dict[str, Any]:
         .where(s.c.user_id == web.user.id, s.c.revoked_at.is_(None), s.c.expires_at > now())
         .order_by(s.c.last_seen_at.desc())
     ).all()
-    return {"sessions": sessions, "grants": web.principal.grants if web.principal else ()}
+    return {
+        "sessions": sessions,
+        "grants": web.principal.grants if web.principal else (),
+        "trail": [trail.Crumb("Home", "/", "home"), trail.Crumb("Your account", "/account", "record")],
+    }
 
 
 @router.get("/account")

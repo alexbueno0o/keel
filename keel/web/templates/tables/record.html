@@ -1,22 +1,12 @@
 {% extends "base.html" %}
-{% from "macros.html" import icon, widget, csrf %}
+{% from "macros.html" import icon, widget, csrf, head %}
 {% block title %}{{ title }}{% endblock %}
-{% block crumbs %}<a href="/">Home</a>{{ icon('chevron') }}<a href="/t/{{ spec.name }}">{{ spec.title }}</a>{{ icon('chevron') }}<span>{{ title }}</span>{% endblock %}
 {% block content %}
-<header class="page-head">
-  <div>
-    <p class="eyebrow">{{ spec.title }}{% if not creating %} · #{{ row.id }}{% endif %}</p>
-    <h1>{{ title }}{% if row.archived %} <span class="pill pill-archived">Archived</span>{% endif %}</h1>
-    {% if not creating %}
-    <p class="meta">
-      Created {{ row.created_at|ago }}{% if row.created_by %} by {{ users.created_by.get(row.created_by, '') }}{% endif %}
-      {% if row.updated_at %} · updated {{ row.updated_at|ago }}{% if row.updated_by %} by {{ users.updated_by.get(row.updated_by, '') }}{% endif %}{% endif %}
-      · version {{ row.version }}
-    </p>
-    {% endif %}
-  </div>
+{% set badge %}{% if row.archived %}<span class="pill pill-archived">Archived</span>{% endif %}{% endset %}
+{% set lead %}{% if creating %}{{ spec.description or 'A new row of ' ~ spec.title|lower }}{% else %}{{ spec.title }} · created {{ row.created_at|ago }}{% if row.created_by %} by {{ users.created_by.get(row.created_by, '') }}{% endif %}{% if row.updated_at %} · updated {{ row.updated_at|ago }}{% if row.updated_by %} by {{ users.updated_by.get(row.updated_by, '') }}{% endif %}{% endif %} · version {{ row.version }}{% endif %}{% endset %}
+{% call head('new' if creating else 'record', title, lead, badge, spec.name if creating else '#' ~ row.id) %}
   {% if actions %}
-  <div class="row-end">
+  <div class="btn-group" role="group" aria-label="Actions on this record">
     {% for a in actions %}
       {% if a.blocked %}
         <button type="button" class="secondary" disabled title="{{ a.blocked }}">{{ a.action.title }}</button>
@@ -30,50 +20,60 @@
     {% endfor %}
   </div>
   {% endif %}
-</header>
+  <div class="btn-group" role="group" aria-label="This record">
+    {% if can_copy %}<a class="button ghost" href="/t/{{ spec.name }}/new?copy={{ row.id }}{% if back %}&back={{ back|urlencode }}{% endif %}" title="Start a new record with the values of this one">{{ icon('copy') }}Duplicate</a>{% endif %}
+    {% if can_archive %}
+    <form method="post" action="/t/{{ spec.name }}/{{ row.id }}/archive"
+          {% if not row.archived %}data-confirm="Archive this record? It disappears from lists but stays in the database and can be restored."{% endif %}>
+      {{ csrf(web) }}<input type="hidden" name="version" value="{{ row.version }}">
+      {% if row.archived %}<input type="hidden" name="restore" value="1"><button type="submit" class="ghost" title="Bring it back to the lists">{{ icon('restore') }}Restore</button>
+      {% else %}<button type="submit" class="ghost danger-text" title="Hide it from the lists; it can be restored">{{ icon('archive') }}Archive</button>{% endif %}
+    </form>
+    {% endif %}
+    <a class="button ghost" href="{{ back or trail[-2].url }}" title="Back to the list without saving (Esc)" data-shortcut="back">{{ icon('left') }}Back</a>
+    {% if can_write %}
+    {% if creating %}<button type="submit" form="record-form" class="secondary" name="after" value="new" title="Save and start another one">Save and new</button>{% endif %}
+    <button type="submit" form="record-form" class="primary" data-shortcut="save" title="Save and go back to the list (Ctrl S)">{{ icon('check') }}Save</button>
+    {% endif %}
+  </div>
+{% endcall %}
 
-<div class="record">
-  <form class="record-form" method="post" action="{{ '/t/' ~ spec.name ~ '/new' if creating else '/t/' ~ spec.name ~ '/' ~ row.id }}" id="record-form">
+<div class="record{{ ' creating' if creating }}">
+  <form class="record-main" method="post" action="{{ web.request.url.path }}{% if web.request.url.query %}?{{ web.request.url.query }}{% endif %}" id="record-form">
     {{ csrf(web) }}
     {% if not creating %}<input type="hidden" name="version" value="{{ row.version }}">{% endif %}
     {% if back %}<input type="hidden" name="back" value="{{ back }}">{% endif %}
-    {% if errors %}<div class="notice notice-error" role="alert">Some fields need attention.</div>{% endif %}
+    {% if errors %}<div class="notice notice-error" role="alert">{{ icon('info') }}Some fields need attention: {{ errors|length }}.</div>{% endif %}
     {% for g in groups %}
-    <section class="card">
-      {% if groups|length > 1 %}<h2>{{ g.title }}</h2>{% endif %}
+    <fieldset class="card">
+      <legend>{{ g.title }}</legend>
       <div class="fields">{% for w in g.widgets %}{{ widget(w) }}{% endfor %}</div>
-    </section>
+    </fieldset>
     {% endfor %}
-    {% if can_write %}
-    <div class="savebar">
-      <button type="submit" class="primary" data-shortcut="save">{{ icon('check') }}{{ 'Create' if creating else 'Save' }}</button>
-      {% if creating %}<button type="submit" class="secondary" name="after" value="new">Create and add another</button>{% endif %}
-      <a class="button ghost" href="{{ back or '/t/' ~ spec.name }}">Cancel</a>
-      <span class="hint"><kbd>Ctrl S</kbd> saves</span>
-    </div>
-    {% endif %}
   </form>
 
   {% if not creating %}
   <aside class="record-side">
-    {% if related %}
     <section class="card">
-      <h2>{{ icon('link') }}Related</h2>
-      <ul class="related">
+      <h2 title="Rows of other tables that point to this record. Open one to see only those rows.">{{ icon('link') }}Linked records</h2>
+      {% if related %}
+      <ul class="linked">
         {% for r in related %}
         <li>
-          <a href="{{ r.url }}"><span>{{ r.title }}</span><span class="count">{{ r.count|number }}</span></a>
-          {% if r.add %}<a class="add" href="{{ r.add }}" title="Add {{ r.title|lower }}">{{ icon('plus') }}</a>{% endif %}
+          <a href="{{ r.url }}" title="Open the {{ r.title|lower }} rows whose {{ r.field }} is this record">
+            {{ icon('table') }}<span class="linked-name">{{ r.title }}<small>by {{ r.field }}</small></span><span class="linked-count">{{ r.count|number }}</span>
+          </a>
+          {% if r.add %}<a class="icon-button" href="{{ r.add }}" title="New {{ r.title|lower }} row linked to this record">{{ icon('plus') }}</a>{% endif %}
         </li>
         {% endfor %}
       </ul>
+      {% else %}<p class="muted">No other table points to this one.</p>{% endif %}
     </section>
-    {% endif %}
     <section class="card">
-      <h2>{{ icon('history') }}History</h2>
+      <h2 title="Every change to this record: who, when, what it was and what it became">{{ icon('history') }}History <small>{{ history|length }}</small></h2>
       {% if history %}
       <ol class="timeline">
-        {% for h in history[:12] %}
+        {% for h in history[:10] %}
         <li>
           <p><strong>{{ h.by }}</strong> {{ h.event|event }}<time title="{{ h.at|display }}">{{ h.at|ago }}</time></p>
           {% if h.changes and h.event in ('update', 'create') %}
@@ -87,17 +87,9 @@
         </li>
         {% endfor %}
       </ol>
-      {% if history|length > 12 %}<a class="more" href="/t/aud_events?f.table_name={{ spec.name }}&f.record_id={{ row.id }}">All {{ history|length }} changes</a>{% endif %}
+      {% if history|length > 10 %}<a class="more" href="/t/aud_events?f.table_name={{ spec.name }}&f.record_id={{ row.id }}">All {{ history|length }} changes</a>{% endif %}
       {% else %}<p class="muted">No changes recorded.</p>{% endif %}
     </section>
-    {% if can_archive %}
-    <form method="post" action="/t/{{ spec.name }}/{{ row.id }}/archive" class="archive"
-          {% if not row.archived %}data-confirm="Archive this record? It disappears from lists but stays in the database and can be restored."{% endif %}>
-      {{ csrf(web) }}<input type="hidden" name="version" value="{{ row.version }}">
-      {% if row.archived %}<input type="hidden" name="restore" value="1"><button type="submit" class="secondary">Restore</button>
-      {% else %}<button type="submit" class="ghost danger-text">{{ icon('archive') }}Archive</button>{% endif %}
-    </form>
-    {% endif %}
   </aside>
   {% endif %}
 </div>

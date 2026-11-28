@@ -5,21 +5,49 @@
   const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
   const csrf = () => $('meta[name="csrf"]')?.content ?? "";
   const typing = (el) => el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName));
-  const store = {
-    get: (key) => { try { return localStorage.getItem(key); } catch { return null; } },
-    set: (key, value) => { try { localStorage.setItem(key, value); } catch { /* private mode */ } },
-  };
+  // Preferences live in cookies, so the server renders the page already in its final shape.
+  const remember = (name, value) => { document.cookie = `${name}=${value}; path=/; max-age=31536000; samesite=lax`; };
 
   // Theme
-  const applyTheme = (theme) => { if (theme) document.documentElement.dataset.theme = theme; };
-  applyTheme(store.get("keel-theme"));
   document.addEventListener("click", (e) => {
     if (!e.target.closest("[data-theme-toggle]")) return;
-    const dark = document.documentElement.dataset.theme === "dark" ||
-      (!document.documentElement.dataset.theme && matchMedia("(prefers-color-scheme: dark)").matches);
-    const next = dark ? "light" : "dark";
-    applyTheme(next);
-    store.set("keel-theme", next);
+    const root = document.documentElement;
+    const dark = root.dataset.theme === "dark" || (!root.dataset.theme && matchMedia("(prefers-color-scheme: dark)").matches);
+    root.dataset.theme = dark ? "light" : "dark";
+    remember("keel_theme", root.dataset.theme);
+  });
+
+  // Sidebar: hidden to give the data the whole width, or an overlay on small screens.
+  const narrow = () => matchMedia("(max-width: 860px)").matches;
+  const toggleSidebar = () => {
+    if (narrow()) { $("#sidebar")?.classList.toggle("open"); return; }
+    const closed = document.body.classList.toggle("sidebar-closed");
+    remember("keel_sidebar", closed ? "closed" : "open");
+  };
+
+  // Menu groups remember whether they are open; the filter finds an item among many.
+  document.addEventListener("toggle", (e) => {
+    const group = e.target.closest?.("[data-menu]");
+    if (!group || group.dataset.filtering) return;
+    const states = $$("[data-menu]").map((g) => `${g.dataset.menu}:${g.open ? 1 : 0}`);
+    remember("keel_menus", states.join(","));
+  }, true);
+  document.addEventListener("input", (e) => {
+    if (!e.target.matches("[data-menu-filter]")) return;
+    const q = e.target.value.trim().toLowerCase();
+    let any = false;
+    $$("[data-menu]").forEach((group) => {
+      let hits = 0;
+      $$("li", group).forEach((li) => {
+        const hit = !q || li.textContent.toLowerCase().includes(q);
+        li.hidden = !hit;
+        hits += hit;
+      });
+      group.hidden = q && !hits;
+      if (q) { group.dataset.filtering = "1"; group.open = hits > 0; } else delete group.dataset.filtering;
+      any ||= hits > 0;
+    });
+    $(".menu-none").hidden = any;
   });
 
   // Toasts
@@ -61,8 +89,47 @@
   // Close open menus when clicking elsewhere.
   document.addEventListener("click", (e) => {
     $$("details[data-dismiss][open]").forEach((d) => { if (!d.contains(e.target)) d.open = false; });
-    if (e.target.closest("[data-sidebar-toggle]")) $("#sidebar")?.classList.toggle("open");
+    if (e.target.closest("[data-sidebar-toggle]")) toggleSidebar();
     else if (!e.target.closest("#sidebar")) $("#sidebar")?.classList.remove("open");
+  });
+
+  // Lists refresh as filters change: typing waits for a pause, lists and boxes apply at once.
+  let pause;
+  document.addEventListener("input", (e) => {
+    const form = e.target.closest("form.listing");
+    if (!form || e.target.type !== "search") return;
+    e.target.classList.toggle("on", e.target.value.trim() !== "" && e.target.matches(".col-filter"));
+    clearTimeout(pause);
+    pause = setTimeout(() => htmx.trigger(form, "submit"), 300);
+  });
+  document.addEventListener("change", (e) => {
+    const form = e.target.closest("form.listing");
+    if (!form || e.target.type === "search") return;
+    e.target.classList.toggle("on", e.target.value !== "" && e.target.matches(".col-filter"));
+    htmx.trigger(form, "submit");
+  });
+
+  // Lists: a click on a column header sorts by it; export takes the filters on screen.
+  document.addEventListener("click", (e) => {
+    const header = e.target.closest("th[data-sort]");
+    const form = e.target.closest("form.listing");
+    if (header && form) {
+      const input = form.elements.sort;
+      const name = header.dataset.sort;
+      input.value = input.value === name ? `-${name}` : name;
+      $$("th[data-sort]", form).forEach((th) => th.removeAttribute("aria-sort"));
+      header.setAttribute("aria-sort", input.value.startsWith("-") ? "descending" : "ascending");
+      htmx.trigger(form, "submit");
+      return;
+    }
+    if (e.target.closest("[data-history-back]")) { history.back(); return; }
+    const exporter = e.target.closest("[data-export]");
+    if (exporter) {
+      const listing = $("form.listing");
+      const params = listing ? new URLSearchParams(new FormData(listing)) : new URLSearchParams();
+      ["csrf", "size", "page"].forEach((k) => params.delete(k));
+      location.href = `${exporter.dataset.export}?${params}`;
+    }
   });
 
   // Whole table rows open their record.
@@ -192,28 +259,34 @@
         list.append(li);
       });
     };
-    const open = async () => {
-      if (!all) all = await (await fetch("/palette.json")).json().catch(() => []);
+    let loading = null;
+    const load = () => (loading ??= fetch("/palette.json").then((r) => r.json()).catch(() => []).then((items) => { all = items; render(); }));
+    const open = () => {
       input.value = "";
       active = 0;
       render();
       dialog.showModal();
       input.focus();
+      load();
     };
     input.addEventListener("input", () => { active = 0; render(); });
-    input.addEventListener("keydown", (e) => {
+    input.addEventListener("keydown", async (e) => {
       if (e.key === "ArrowDown" || e.key === "ArrowUp") {
         e.preventDefault();
         active = (active + (e.key === "ArrowDown" ? 1 : -1) + shown.length) % Math.max(shown.length, 1);
         render();
-      } else if (e.key === "Enter" && shown[active]) location.href = shown[active].url;
+      } else if (e.key === "Enter") {
+        e.preventDefault();
+        await load();
+        if (shown[active]) location.href = shown[active].url;
+      }
     });
     dialog.addEventListener("click", (e) => { if (e.target === dialog) dialog.close(); });
     return { open };
   })();
   document.addEventListener("click", (e) => { if (e.target.closest("[data-palette-open]")) palette?.open(); });
 
-  // Keyboard shortcuts: Ctrl K, /, n, Ctrl S.
+  // Keyboard shortcuts: Ctrl K, /, n, [, Esc, Ctrl S.
   document.addEventListener("keydown", (e) => {
     const mod = e.metaKey || e.ctrlKey;
     if (mod && e.key.toLowerCase() === "k") { e.preventDefault(); palette?.open(); return; }
@@ -225,6 +298,8 @@
     if (typing(document.activeElement) || mod || e.altKey || $("dialog[open]")) return;
     if (e.key === "/") { const q = $('[data-shortcut="/"]'); if (q) { e.preventDefault(); q.focus(); } }
     if (e.key === "n") $('[data-shortcut="n"]')?.click();
+    if (e.key === "[") toggleSidebar();
+    if (e.key === "Escape") $('[data-shortcut="back"]')?.click();
   });
 
   // Little helpers wired by attributes.
@@ -235,7 +310,17 @@
       t.addEventListener("input", fit);
       fit();
     });
-    $$("select[data-autosubmit]", root).forEach((s) => s.addEventListener("change", () => s.form?.requestSubmit()));
+    $$("[data-autosubmit]", root).forEach((s) => s.addEventListener("change", () => s.form?.requestSubmit()));
+    $$("[data-autosubmit-typing]", root).forEach((s) => {
+      let wait;
+      s.addEventListener("input", () => {
+        clearTimeout(wait);
+        wait = setTimeout(() => {
+          try { sessionStorage.setItem("keel-refocus", s.name); } catch { /* storage blocked */ }
+          s.form?.requestSubmit();
+        }, 500);
+      });
+    });
     $$("[data-demo]", root).forEach((b) => b.addEventListener("click", () => {
       $("#email").value = b.dataset.demo;
       $("#password").value = "keel-demo-2026";
@@ -245,6 +330,10 @@
   };
   document.addEventListener("DOMContentLoaded", () => {
     init(document);
+    let refocus = null;
+    try { refocus = sessionStorage.getItem("keel-refocus"); sessionStorage.removeItem("keel-refocus"); } catch { /* storage blocked */ }
+    const again = refocus && document.querySelector(`[name="${CSS.escape(refocus)}"]`);
+    if (again) { again.focus(); again.setSelectionRange?.(again.value.length, again.value.length); }
     const flash = document.body.dataset.flash;
     if (flash) toast(flash);
   });

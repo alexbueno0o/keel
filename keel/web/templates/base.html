@@ -1,47 +1,60 @@
-{% from "macros.html" import logo, icon %}<!doctype html>
-<html lang="en">
+{% from "macros.html" import logo, icon, crumbs %}<!doctype html>
+{% set brand = web.brand %}
+<html lang="en"{% if web.request.cookies.get('keel_theme') in ('light', 'dark') %} data-theme="{{ web.request.cookies.get('keel_theme') }}"{% endif %}>
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}{% endblock %} · {{ settings.company }}</title>
-  <link rel="icon" href="/static/keel/favicon.svg" type="image/svg+xml">
+  <link rel="icon" href="/static/{{ brand.code if brand else 'keel' }}/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/static/keel/keel.css">
+  {% for a in web.registry.apps.values() if a.stylesheet %}<link rel="stylesheet" href="/static/{{ a.code }}/{{ a.stylesheet }}">
+  {% endfor %}
   <meta name="htmx-config" content='{"includeIndicatorStyles": false}'>
   {% block head %}{% endblock %}
   <script src="/static/keel/htmx.min.js" defer></script>
   <script src="/static/keel/keel.js" defer></script>
 </head>
-<body data-flash="{{ web.flash_message }}">
+<body class="{{ 'app-' ~ brand.code if brand }}{{ ' sidebar-closed' if web.request.cookies.get('keel_sidebar') == 'closed' }}" data-flash="{{ web.flash_message }}">
 <div class="shell">
-  <aside class="sidebar" id="sidebar">
-    <a class="brand" href="/">{{ logo() }}<span>{{ settings.company }}</span></a>
-    {% if nav.apps %}
-    <details class="switcher" data-dismiss>
-      <summary><span class="switcher-label">App</span><span class="switcher-name">{{ nav.app.title if nav.app else 'Home' }}</span>{{ icon('down') }}</summary>
-      <ul>
-        <li><a href="/">Home</a></li>
-        {% for a in nav.apps %}<li><a href="{{ a.url }}" {% if nav.app and nav.app.code == a.code %}aria-current="page"{% endif %}>{{ a.title }}</a></li>{% endfor %}
-      </ul>
-    </details>
-    {% endif %}
+  <aside class="sidebar" id="sidebar" aria-label="Navigation">
+    <div class="sidebar-top">
+      <a class="brand" href="/" title="Home">{{ logo(brand) }}<span>{{ settings.company }}</span></a>
+      {% if nav.apps|length > 1 %}
+      <details class="switcher" data-dismiss>
+        <summary title="Change app"><span class="switcher-label">App</span><span class="switcher-name">{{ nav.app.title if nav.app else 'Home' }}</span>{{ icon('down') }}</summary>
+        <ul>
+          <li><a href="/">{{ icon('home') }}Home</a></li>
+          {% for a in nav.apps %}<li><a href="{{ a.url }}" {% if nav.app and nav.app.code == a.code %}aria-current="page"{% endif %}>{{ icon('app') }}{{ a.title }}</a></li>{% endfor %}
+        </ul>
+      </details>
+      {% endif %}
+      {% if nav.size > 10 %}
+      <label class="menu-filter">{{ icon('search') }}<input type="search" placeholder="Filter the menu" aria-label="Filter the menu" data-menu-filter></label>
+      {% endif %}
+    </div>
     <nav class="menu" aria-label="Sections">
       {% for menu in nav.menus %}
-      <h3>{{ menu.title }}</h3>
-      <ul>{% for item in menu["items"] %}<li><a href="{{ item.url }}" {% if item.active %}aria-current="page"{% endif %}>{{ item.title }}</a></li>{% endfor %}</ul>
+      <details class="menu-group" data-menu="{{ menu.id }}" {% if menu.open %}open{% endif %}>
+        <summary>{{ icon('down') }}<span>{{ menu.title }}</span><small>{{ menu['items']|length }}</small></summary>
+        <ul>{% for item in menu["items"] %}<li><a href="{{ item.url }}" {% if item.active %}aria-current="page"{% endif %}>{{ item.title }}</a></li>{% endfor %}</ul>
+      </details>
       {% endfor %}
+      <p class="menu-none" hidden>Nothing matches.</p>
     </nav>
     <div class="sidebar-foot">
-      <button type="button" class="ghost" data-theme-toggle title="Light or dark">{{ icon('moon') }}<span>Theme</span></button>
+      <button type="button" class="ghost" data-theme-toggle title="Light or dark theme">{{ icon('moon') }}<span>Theme</span></button>
+      <button type="button" class="ghost" data-sidebar-toggle title="Hide the menu ( [ )">{{ icon('sidebar') }}<span>Hide</span></button>
     </div>
   </aside>
   <div class="main">
     <header class="topbar">
-      <button type="button" class="ghost only-mobile" data-sidebar-toggle aria-controls="sidebar" aria-label="Menu">{{ icon('menu') }}</button>
-      <nav class="crumbs" aria-label="Breadcrumb">{% block crumbs %}{% endblock %}</nav>
-      <button type="button" class="palette-trigger" data-palette-open>{{ icon('search') }}<span>Jump to…</span><kbd>Ctrl K</kbd></button>
+      <button type="button" class="icon-button" data-sidebar-toggle aria-controls="sidebar" title="Show or hide the menu ( [ )" aria-label="Menu">{{ icon('sidebar') }}</button>
+      <nav class="crumbs" aria-label="You are here">{% block crumbs %}{% if trail %}{{ crumbs(trail) }}{% endif %}{% endblock %}</nav>
+      {% if web.elapsed %}<span class="timing" title="Time the server took to build this page, and the SQL queries it ran">{{ icon('clock') }}{{ web.elapsed[0] }} ms · {{ web.elapsed[1] }} q</span>{% endif %}
+      <button type="button" class="palette-trigger" data-palette-open title="Jump to any table, screen or action">{{ icon('search') }}<span>Jump to…</span><kbd>Ctrl K</kbd></button>
       {% if web.user %}
       <details class="usermenu" data-dismiss>
-        <summary aria-label="Your account"><span class="avatar">{{ web.user.name|initials }}</span></summary>
+        <summary aria-label="Your account" title="{{ web.user.name }}"><span class="avatar">{{ web.user.name|initials }}</span></summary>
         <div class="dropdown">
           <p class="who"><strong>{{ web.user.name }}</strong><span>{{ web.user.email }}</span></p>
           <a href="/account">Account and sessions</a>
@@ -50,7 +63,7 @@
       </details>
       {% endif %}
     </header>
-    <main class="content" id="content">{% block content %}{% endblock %}</main>
+    <main class="content {% block layout %}{% endblock %}" id="content">{% block content %}{% endblock %}</main>
   </div>
 </div>
 <dialog class="palette" id="palette" aria-label="Jump to">

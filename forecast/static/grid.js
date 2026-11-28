@@ -167,7 +167,11 @@
   const all = grid.querySelector("[data-select-all]");
   const refresh = () => {
     const count = boxes.filter((b) => b.checked).length;
-    if (bar) { bar.hidden = count === 0; bar.querySelector("[data-count]").textContent = count; }
+    if (bar) {
+      bar.hidden = count === 0;
+      bar.querySelector("[data-count]").textContent = count;
+      bar.parentElement.classList.toggle("selecting", count > 0);
+    }
     boxes.forEach((b) => b.closest("tr").classList.toggle("selected", b.checked));
     all.checked = count === boxes.length && count > 0;
     all.indeterminate = count > 0 && count < boxes.length;

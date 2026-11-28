@@ -1,32 +1,20 @@
 {% extends "base.html" %}
-{% from "macros.html" import icon %}
-{% block title %}Campaigns{% endblock %}
-{% block head %}<link rel="stylesheet" href="/static/forecast/forecast.css">{% endblock %}
-{% block crumbs %}<a href="/">Home</a>{{ icon('chevron') }}<span>Forecast</span>{% endblock %}
+{% from "macros.html" import icon, head %}
+{% block title %}Forecast{% endblock %}
 {% block content %}
-<header class="page-head">
-  <div>
-    <p class="eyebrow">Forecast</p>
-    <h1>Campaigns</h1>
-    <p class="lede">Each campaign copies a market release so the sales team can review it program by program before the deadline.</p>
-  </div>
+{% call head('app', 'Forecast', 'Each campaign copies a market release so the sales team reviews it program by program before the deadline. Open one to work in its grid.') %}
+  <a class="button secondary" href="/t/fc_campaigns" title="Every campaign as a table">{{ icon('table') }}All campaigns</a>
   {% if can_create %}<a class="button primary" href="/forecast/campaigns/new" data-shortcut="n">{{ icon('plus') }}New campaign</a>{% endif %}
-</header>
+{% endcall %}
 {% if campaigns %}
 <div class="campaigns">
   {% for c in campaigns %}
   {% set p = progress.get(c.id, {'programs': 0, 'reviewed': 0}) %}
   {% set left = (c.deadline - today).days %}
-  <a class="campaign-card status-{{ c.status }}" href="/forecast/campaigns/{{ c.id }}">
-    <span class="campaign-top"><span class="pill pill-{{ c.status }}">{{ c.status|capitalize }}</span>
-      {% if c.status == 'open' %}<span class="deadline{{ ' late' if left < 0 else ' soon' if left <= 5 else '' }}">{% if left < 0 %}Deadline passed {{ -left }} days ago{% elif left == 0 %}Deadline today{% else %}{{ left }} days left{% endif %}</span>{% endif %}
-    </span>
-    <span class="campaign-name">{{ c.name }}</span>
-    <span class="campaign-meta">{{ releases.get(c.release_id, '') }} · {{ c.first_year }}–{{ c.last_year }}</span>
-    <span class="campaign-progress">
-      <progress max="{{ [p.programs, 1]|max }}" value="{{ p.reviewed }}">{{ p.reviewed }} of {{ p.programs }}</progress>
-      <span><strong>{{ p.reviewed }}</strong> of {{ p.programs }} programs reviewed</span>
-    </span>
+  <a class="campaign-card status-{{ c.status }}" href="/forecast/campaigns/{{ c.id }}" title="Open the grid of {{ c.name }}">
+    <span class="campaign-top"><span class="campaign-name">{{ c.name }}</span><span class="pill pill-{{ c.status }}">{{ c.status|capitalize }}</span></span>
+    <span class="campaign-meta">{{ releases.get(c.release_id, '') }} · {{ c.first_year }}–{{ c.last_year }} · <span class="deadline{{ ' late' if left < 0 and c.status == 'open' else ' soon' if 0 <= left <= 5 and c.status == 'open' else '' }}">{% if c.status != 'open' %}deadline {{ c.deadline.strftime('%d %b %Y') }}{% elif left < 0 %}{{ -left }} days late{% elif left == 0 %}deadline today{% else %}{{ left }} days left{% endif %}</span></span>
+    <span class="campaign-progress"><progress max="{{ [p.programs, 1]|max }}" value="{{ p.reviewed }}"></progress><span><strong>{{ p.reviewed }}</strong>/{{ p.programs }} reviewed</span></span>
   </a>
   {% endfor %}
 </div>

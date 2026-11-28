@@ -1,19 +1,14 @@
 {% extends "base.html" %}
-{% from "macros.html" import icon, csrf %}
+{% from "macros.html" import icon, csrf, head %}
 {% block title %}Health{% endblock %}
-{% block crumbs %}<a href="/">Home</a>{{ icon('chevron') }}<span>Health</span>{% endblock %}
 {% block content %}
-<header class="page-head">
-  <div>
-    <h1>Health</h1>
-    <p class="lede">{{ engine }} {{ version }} · {{ apps|length }} apps · {{ tables }} tables</p>
-  </div>
+{% call head('admin', 'Health', engine ~ ' ' ~ version ~ ' · ' ~ apps|length ~ ' apps · ' ~ tables ~ ' tables') %}
   {% if web.principal.superuser %}
   <form method="post" action="/admin/system/repair" data-confirm="Create the missing tables and columns and refresh the catalog? Nothing is deleted.">
-    {{ csrf(web) }}<button class="{{ 'primary' if steps else 'secondary' }}">{{ icon('bolt') }}Repair</button>
+    {{ csrf(web) }}<button class="{{ 'primary' if steps else 'secondary' }}" title="Create what is missing; nothing is deleted">{{ icon('bolt') }}Repair</button>
   </form>
   {% endif %}
-</header>
+{% endcall %}
 <div class="stats">
   {% for label, value in stats.items() %}<div class="stat-card"><span>{{ label }}</span><strong>{{ value|number }}</strong></div>{% endfor %}
 </div>
@@ -32,7 +27,7 @@
   </section>
 </div>
 <section class="card">
-  <h2>Slowest pages this week</h2>
+  <h2>{{ icon('clock') }}Slowest pages this week</h2>
   {% if slow %}
   <table class="data">
     <thead><tr><th>Page</th><th class="num">Hits</th><th class="num">Average</th><th class="num">Slowest</th><th class="num">Queries</th></tr></thead>

@@ -175,6 +175,7 @@ class Table:
     editable: bool = True
     hidden_children: tuple[str, ...] = ()
     new_view: str | None = None
+    parent: str | None = None
     app: str = ""
     _by_name: dict[str, Field] = field(default_factory=dict, repr=False)
 
@@ -251,6 +252,8 @@ class App:
     demo: Callable[..., None] | None = None
     home: str | None = None
     accent: str = ""
+    logo: str = ""
+    stylesheet: str = ""
     screens: dict[str, tuple[str, str]] = field(default_factory=dict)
     accounts: tuple[tuple[str, str, str], ...] = ()
 

@@ -1,0 +1,12 @@
+{% from "macros.html" import icon %}
+{% set first = (result.number - 1) * result.size + 1 if result.total else 0 %}
+{% set last = [result.number * result.size, result.total]|min %}
+<span class="count" title="Rows shown and rows that match">{{ first|number }}–{{ last|number }} of <strong>{{ result.total|number }}</strong></span>
+<button type="submit" name="page" value="1" class="icon-button" title="First page" {% if result.number <= 1 %}disabled{% endif %}>{{ icon('first') }}</button>
+<button type="submit" name="page" value="{{ result.number - 1 }}" class="icon-button" title="Previous page" {% if result.number <= 1 %}disabled{% endif %}>{{ icon('left') }}</button>
+<span class="page-no" title="Page">{{ result.number }} / {{ result.pages }}</span>
+<button type="submit" name="page" value="{{ result.number + 1 }}" class="icon-button" title="Next page" {% if result.number >= result.pages %}disabled{% endif %}>{{ icon('chevron') }}</button>
+<button type="submit" name="page" value="{{ result.pages }}" class="icon-button" title="Last page" {% if result.number >= result.pages %}disabled{% endif %}>{{ icon('last') }}</button>
+<select name="size" aria-label="Rows per page" title="Rows per page">
+  {% for n in (25, 50, 100, 200) %}<option value="{{ n }}" {% if n == result.size %}selected{% endif %}>{{ n }} rows</option>{% endfor %}
+</select>

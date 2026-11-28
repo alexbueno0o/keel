@@ -29,7 +29,7 @@ def test_list_search_updates_in_place(ui) -> None:
     ui.go("/t/fc_customers")
     page.keyboard.press("/")
     page.keyboard.type("aurora")
-    expect(page.locator("#rows tbody tr")).to_have_count(1)
+    expect(page.locator("#rows tr")).to_have_count(1)
     expect(page).to_have_url(re.compile("q=aurora"))
 
 
@@ -135,7 +135,48 @@ def test_phone_menu_opens(ui) -> None:
     page.set_viewport_size({"width": 390, "height": 844})
     ui.sign_in("planner@keel.dev")
     ui.go("/forecast")
-    page.click("[data-sidebar-toggle]")
+    page.click(".topbar [data-sidebar-toggle]")
     expect(page.locator("#sidebar")).to_have_class(re.compile("open"))
     page.locator("#sidebar a", has_text="Programs").click()
     expect(page).to_have_url(re.compile("/t/fc_programs"))
+
+
+def test_column_filters_sort_and_pages_without_leaving_the_list(ui) -> None:
+    page = ui.sign_in("planner@keel.dev")
+    ui.go("/t/fc_programs")
+    total = page.locator(".pager .count strong").inner_text()
+    page.get_by_label("Filter Code").fill("OR-0")
+    expect(page.locator(".pager .count strong")).not_to_have_text(total)
+    expect(page.get_by_label("Filter Code")).to_be_focused()
+    expect(page).to_have_url(re.compile(r"c\.code=OR-0"))
+    page.locator("th[data-sort='nameplate'] button").click()
+    expect(page.locator("th[data-sort='nameplate']")).to_have_attribute("aria-sort", "ascending")
+    page.locator("th[data-sort='nameplate'] button").click()
+    expect(page.locator("th[data-sort='nameplate']")).to_have_attribute("aria-sort", "descending")
+    expect(page).to_have_url(re.compile("sort=-nameplate"))
+    page.get_by_label("Filter Code").fill("")
+    page.get_by_title("Next page").click()
+    expect(page.locator(".page-no")).to_have_text(re.compile(r"^2 /"))
+
+
+def test_the_menu_hides_and_remembers(ui) -> None:
+    page = ui.sign_in("admin@keel.dev")
+    ui.go("/t/iam_users")
+    expect(page.locator("#sidebar")).to_be_visible()
+    page.keyboard.press("[")
+    expect(page.locator("#sidebar")).to_be_hidden()
+    page.reload()
+    expect(page.locator("#sidebar")).to_be_hidden()
+    page.click(".topbar [data-sidebar-toggle]")
+    expect(page.locator("#sidebar")).to_be_visible()
+    page.get_by_label("Filter the menu").fill("timing")
+    expect(page.locator("#sidebar a:visible")).to_have_count(2)
+
+
+def test_saving_comes_back_to_the_same_page_of_the_list(ui) -> None:
+    page = ui.sign_in("planner@keel.dev")
+    ui.go("/t/fc_programs?sort=code&page=2")
+    page.locator("#rows tr").first.click()
+    expect(page.locator(".kind-record")).to_be_visible()
+    page.get_by_role("button", name="Save").click()
+    expect(page).to_have_url(re.compile(r"sort=code&page=2&saved="))

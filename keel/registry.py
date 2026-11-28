@@ -81,6 +81,8 @@ class Registry:
                 raise ValueError(f"{t.name} inherits through {rule.column}, which is not a reference")
             if isinstance(rule, Has) and rule.table not in self.specs:
                 raise ValueError(f"{t.name} inherits from unknown table {rule.table}")
+        if t.parent and (not t.has(t.parent) or t.field(t.parent).type != "ref"):
+            raise ValueError(f"{t.name} hangs from {t.parent}, which is not a reference")
 
     def _build(self, t: Table) -> sa.Table:
         columns: list[sa.schema.SchemaItem] = []

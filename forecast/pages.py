@@ -18,10 +18,11 @@ from keel.crud import Repo, coerce
 from keel.db import now
 from keel.errors import Forbidden, Invalid
 from keel.exports import to_xlsx
+from keel.web import trail
 from keel.web.kernel import Web, form_of, signed_in
 
 router = APIRouter(prefix="/forecast")
-GRID_FILTERS = ("customer_id", "region_id", "platform", "q", "reviewed", "changed")
+GRID_FILTERS = ("customer_id", "region_id", "platform", "code", "q", "reviewed", "changed")
 
 
 def progress(repo: Repo, campaign_ids: list[int]) -> dict[int, dict[str, int]]:
@@ -47,6 +48,7 @@ def home(web: Web = Depends(signed_in)) -> Response:
     rows = [dict(r._mapping) for r in repo.conn.execute(repo.select("fc_campaigns").order_by(c.c.deadline.desc()))]
     return web.render(
         "forecast/home.html",
+        trail=trail.app_home(web, "forecast"),
         campaigns=rows,
         progress=progress(repo, [r["id"] for r in rows]),
         releases=repo.references("fc_campaigns", rows)["release_id"],
@@ -60,6 +62,13 @@ def releases_for(repo: Repo) -> list[Any]:
     return list(repo.conn.execute(repo.select("fc_releases").order_by(r.c.published_on.desc())).all())
 
 
+def new_trail(web: Web) -> list[trail.Crumb]:
+    return [
+        *trail.for_list(web, web.registry.spec("fc_campaigns"), {})[0],
+        trail.Crumb("New", "/forecast/campaigns/new", "new"),
+    ]
+
+
 @router.get("/campaigns/new")
 def new_page(web: Web = Depends(signed_in)) -> Response:
     web.need("fc_campaigns", "C")
@@ -71,7 +80,7 @@ def new_page(web: Web = Depends(signed_in)) -> Response:
         "last_year": first.last_year if first else date.today().year + 8,
         "deadline": date.today() + timedelta(days=14),
     }
-    return web.render("forecast/new.html", releases=options, values=values, errors={})
+    return web.render("forecast/new.html", trail=new_trail(web), releases=options, values=values, errors={})
 
 
 @router.post("/campaigns/new")
@@ -84,7 +93,12 @@ def create(web: Web = Depends(signed_in), form: FormData = Depends(form_of)) -> 
             campaign_id = campaigns.create(repo, values)
     except Invalid as exc:
         return web.render(
-            "forecast/new.html", status=422, releases=releases_for(repo), values=values, errors=exc.errors
+            "forecast/new.html",
+            status=422,
+            trail=new_trail(web),
+            releases=releases_for(repo),
+            values=values,
+            errors=exc.errors,
         )
     count = progress(repo, [campaign_id]).get(campaign_id, {}).get("programs", 0)
     return web.redirect(f"/forecast/campaigns/{campaign_id}", f"Campaign created with {count} programs.")
@@ -98,6 +112,8 @@ def grid_query(repo: Repo, campaign: dict[str, Any], filters: dict[str, str]) ->
             query = query.where(p.c[name] == int(filters[name]))
     if filters.get("platform"):
         query = query.where(p.c.platform == filters["platform"])
+    if code := filters.get("code", "").strip().lower():
+        query = query.where(sa.func.lower(p.c.code).like(f"%{code}%"))
     if filters.get("reviewed") in ("0", "1"):
         query = query.where(p.c.reviewed == (filters["reviewed"] == "1"))
     if search := filters.get("q", "").strip().lower():
@@ -153,18 +169,17 @@ def grid_data(repo: Repo, campaign: dict[str, Any], filters: dict[str, str]) -> 
     }
 
 
-def facets(repo: Repo, campaign_id: int) -> dict[str, list[tuple[Any, str]]]:
-    p = repo.registry.table("fc_programs")
-    visible = repo.select("fc_programs").where(p.c.campaign_id == campaign_id).subquery()
+def facets(repo: Repo, campaign: dict[str, Any], filters: dict[str, str]) -> dict[str, list[tuple[Any, str]]]:
+    """The options of each column filter, narrowed by the other filters: pick a region, see only its customers."""
     out: dict[str, list[tuple[Any, str]]] = {}
-    for name, table in (("customer_id", "fc_customers"), ("region_id", "fc_regions")):
-        ids = [r[0] for r in repo.conn.execute(sa.select(visible.c[name]).distinct())]
-        names = repo.labels(table, ids)
-        out[name] = sorted(names.items(), key=lambda kv: kv[1])
-    platforms: list[str] = list(
-        repo.conn.execute(sa.select(visible.c.platform).where(visible.c.platform.is_not(None)).distinct()).scalars()
-    )
-    out["platform"] = [(x, x) for x in sorted(platforms)]
+    for name, table in (("customer_id", "fc_customers"), ("region_id", "fc_regions"), ("platform", None)):
+        visible = grid_query(repo, campaign, {**filters, name: ""}).subquery()
+        found: list[Any] = list(repo.conn.execute(sa.select(visible.c[name]).distinct()).scalars())
+        values = [v for v in found if v is not None]
+        if table:
+            out[name] = sorted(repo.labels(table, values).items(), key=lambda kv: kv[1])
+        else:
+            out[name] = [(x, x) for x in sorted(values)]
     return out
 
 
@@ -182,7 +197,8 @@ def grid(campaign_id: int, web: Web = Depends(signed_in)) -> Response:
         "forecast/grid.html",
         campaign=campaign,
         filters=filters,
-        facets=facets(repo, campaign_id),
+        facets=facets(repo, campaign, filters),
+        trail=trail.view(web, "fc_campaigns", "Grid", f"/forecast/campaigns/{campaign_id}", campaign),
         locked=locked,
         can_review=web.access.can("fc_programs", "U") and not locked,
         can_edit=bool(data["editable"]) and not locked,
@@ -503,6 +519,7 @@ def metrics(campaign_id: int, web: Web = Depends(signed_in)) -> Response:
     peak = max([int(r.current or 0) for r in by_year] + [int(r.base or 0) for r in by_year] + [1])
     return web.render(
         "forecast/metrics.html",
+        trail=trail.view(web, "fc_campaigns", "Metrics", f"/forecast/campaigns/{campaign['id']}/metrics", campaign),
         campaign=campaign,
         by_year=by_year,
         by_customer=sorted(by_customer, key=lambda r: -(r.current or 0)),

@@ -1,17 +1,20 @@
 {% from "macros.html" import logo, csrf %}<!doctype html>
-<html lang="en">
+{% set brand = web.brand %}
+<html lang="en"{% if web.request.cookies.get('keel_theme') in ('light', 'dark') %} data-theme="{{ web.request.cookies.get('keel_theme') }}"{% endif %}>
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}{% endblock %} · {{ settings.company }}</title>
-  <link rel="icon" href="/static/keel/favicon.svg" type="image/svg+xml">
+  <link rel="icon" href="/static/{{ brand.code if brand else 'keel' }}/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/static/keel/keel.css">
+  {% for a in web.registry.apps.values() if a.stylesheet %}<link rel="stylesheet" href="/static/{{ a.code }}/{{ a.stylesheet }}">
+  {% endfor %}
   <script src="/static/keel/keel.js" defer></script>
 </head>
-<body class="auth" data-flash="{{ web.flash_message }}">
+<body class="auth{{ ' app-' ~ brand.code if brand }}" data-flash="{{ web.flash_message }}">
 <div class="auth-shell">
   <section class="auth-art" aria-hidden="true">
-    <a class="brand" href="/">{{ logo(34) }}<span>{{ settings.company }}</span></a>
+    <a class="brand" href="/">{{ logo(brand, 34) }}<span>{{ settings.company }}</span></a>
     <svg class="contours" viewBox="0 0 600 600" preserveAspectRatio="xMidYMid slice">
       {% for i in range(14) %}
       <path d="M-50 {{ 120 + i * 32 }} C 120 {{ 60 + i * 30 }}, 260 {{ 220 + i * 30 }}, 380 {{ 150 + i * 31 }} S 560 {{ 90 + i * 33 }}, 680 {{ 170 + i * 30 }}"/>

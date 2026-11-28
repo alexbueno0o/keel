@@ -49,6 +49,10 @@ class Kit:
         users = self.registry.table("iam_users")
         return conn.execute(sa.select(users).where(users.c.email == email)).one()
 
+    def one(self, sql: str) -> Any:
+        with self.engine.connect() as conn:
+            return conn.execute(sa.text(sql)).scalar()
+
     def repo(self, conn: Connection, email: str) -> Repo:
         return Repo(conn, self.registry, load_principal(conn, self.registry, self.user(conn, email)))
 

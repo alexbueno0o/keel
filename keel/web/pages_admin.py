@@ -14,6 +14,7 @@ from keel.access import Rows, describe, load_principal
 from keel.db import engine_name, now, server_version
 from keel.errors import Forbidden, NotFound
 from keel.installer import Installer
+from keel.web import trail
 from keel.web.kernel import Web, can_open, form_of, navigation, signed_in
 
 router = APIRouter()
@@ -32,7 +33,7 @@ def home(web: Web = Depends(signed_in)) -> Response:
         .limit(8)
     ).all()
     pending = web.repo.count("iam_requests", {"status": "pending"}) if web.access.can("iam_requests", "R") else 0
-    return web.render("home.html", recent=recent, pending=pending)
+    return web.render("home.html", recent=recent, pending=pending, trail=[trail.Crumb("Home", "/", "home")])
 
 
 @router.get("/palette.json")
@@ -85,6 +86,7 @@ def matrix(web: Web = Depends(signed_in), app: str = "") -> Response:
     }
     return web.render(
         "admin/matrix.html",
+        trail=trail.view(web, "iam_roles", "Permission matrix", "/admin/matrix"),
         code=code,
         roles=roles,
         tables=tables,
@@ -137,6 +139,7 @@ def explain(web: Web = Depends(signed_in), user: int = 0, table: str = "") -> Re
         if person is None:
             raise NotFound("This person does not exist.")
         context["user_label"] = person.name
+        person_row = dict(person._mapping)
         principal = load_principal(web.conn, web.registry, person)
         context["grants"] = [(g, [condition_text(web, c) for c in g.conditions]) for g in principal.grants]
         context["superuser"] = principal.superuser
@@ -168,7 +171,12 @@ def explain(web: Web = Depends(signed_in), user: int = 0, table: str = "") -> Re
                 "actions": [a.title for a in spec.actions if a.run and principal.can_action(table, a.code)],
             }
     tables = [(app.title, [(s.name, s.title) for s in app.tables]) for app in web.registry.apps.values()]
-    return web.render("admin/explain.html", tables=tables, labels=repo.labels, **context)
+    path = (
+        trail.view(web, "iam_users", "Explain access", "/admin/explain", person_row)
+        if user
+        else trail.view(web, "iam_users", "Explain access", "/admin/explain")
+    )
+    return web.render("admin/explain.html", trail=path, tables=tables, labels=repo.labels, **context)
 
 
 @router.get("/admin/system")
@@ -207,6 +215,7 @@ def system(web: Web = Depends(signed_in)) -> Response:
     }
     return web.render(
         "admin/system.html",
+        trail=trail.app_home(web, "core"),
         engine=engine_name(web.kernel.engine),
         version=server_version(web.kernel.engine),
         apps=list(web.registry.apps.values()),

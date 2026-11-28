@@ -24,6 +24,7 @@ app = App(
     templates=str(HERE / "templates"),
     static=str(HERE / "static"),
     demo=demo,
+    stylesheet="board.css",
     home="/delivery",
     screens={"/delivery": ("Board", "dv_items")},
 )

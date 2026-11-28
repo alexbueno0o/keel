@@ -8,6 +8,7 @@ from starlette.datastructures import FormData
 
 from delivery.tables import STATUSES
 from keel.errors import Invalid
+from keel.web import trail
 from keel.web.kernel import Web, form_of, signed_in
 
 router = APIRouter(prefix="/delivery")
@@ -31,8 +32,10 @@ def board(web: Web = Depends(signed_in), sprint: int = 0) -> Response:
     apps = repo.labels("sys_apps", [x["app_id"] for x in items])
     points = sum(x["points"] or 0 for x in items)
     done = sum(x["points"] or 0 for x in items if x["status"] == "done")
+    path = trail.view(web, "dv_sprints", "Board", "/delivery", chosen) if chosen else trail.app_home(web, "delivery")
     return web.render(
         "delivery/board.html",
+        trail=path,
         sprints=sprints,
         sprint=chosen,
         columns={c: [x for x in items if x["status"] == c] for c in COLUMNS},

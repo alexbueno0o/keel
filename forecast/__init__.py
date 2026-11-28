@@ -48,6 +48,7 @@ app = App(
     templates=str(HERE / "templates"),
     static=str(HERE / "static"),
     demo=demo,
+    stylesheet="forecast.css",
     home="/forecast",
     accounts=(
         ("admin@keel.dev", "Ada Admin", "Superuser: sees and does everything"),

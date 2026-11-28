@@ -105,6 +105,7 @@ tables = [
         description="A review of one release by the sales team, with a deadline",
         list_columns=("name", "release_id", "first_year", "last_year", "deadline", "status", "owner_id"),
         order_by=("-deadline",),
+        parent="",
         inherit=(Has("fc_programs", "campaign_id"),),
         new_view="/forecast/campaigns/new",
         before_save=releases.check_years,

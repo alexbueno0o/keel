@@ -1,14 +1,11 @@
 {% extends "base.html" %}
-{% from "macros.html" import icon %}
+{% from "macros.html" import icon, head %}
 {% block title %}Metrics · {{ campaign.name }}{% endblock %}
-{% block head %}<link rel="stylesheet" href="/static/forecast/forecast.css">{% endblock %}
-{% block crumbs %}<a href="/">Home</a>{{ icon('chevron') }}<a href="/forecast">Forecast</a>{{ icon('chevron') }}<a href="/forecast/campaigns/{{ campaign.id }}">{{ campaign.name }}</a>{{ icon('chevron') }}<span>Metrics</span>{% endblock %}
 {% block content %}
-<header class="page-head">
-  <div><p class="eyebrow">Metrics</p><h1>{{ campaign.name }}</h1>
-    <p class="lede">How the review is going. Everything here is limited to the programs you can see.</p></div>
-  <a class="button primary" href="/forecast/campaigns/{{ campaign.id }}">{{ icon('grid') }}Open the grid</a>
-</header>
+{% call head('view', campaign.name, 'Metrics · how the review is going, limited to the programs you can see') %}
+  <a class="button secondary" href="/forecast/campaigns/{{ campaign.id }}">{{ icon('grid') }}Grid</a>
+  <a class="button ghost" href="/t/fc_campaigns/{{ campaign.id }}">{{ icon('record') }}Campaign record</a>
+{% endcall %}
 <div class="stats">
   <div class="stat-card"><span>Reviewed</span><strong>{{ (reviewed / total * 100)|round|int if total else 0 }} %</strong><progress max="{{ [total, 1]|max }}" value="{{ reviewed }}"></progress><span>{{ reviewed }} of {{ total }} programs</span></div>
   <div class="stat-card"><span>Total volume</span><strong>{{ current|number }}</strong><span>baseline {{ base|number }}</span></div>

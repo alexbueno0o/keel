@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import secrets
+import time
 from collections.abc import Iterator
 from contextvars import ContextVar
 from dataclasses import dataclass, field
@@ -22,6 +23,7 @@ from keel.errors import Forbidden
 from keel.registry import Registry
 from keel.security import Auth, Session
 from keel.settings import Settings
+from keel.spec import App
 
 SESSION_COOKIE = "keel_session"
 CSRF_COOKIE = "keel_csrf"
@@ -96,6 +98,24 @@ class Web:
         if self.principal is None:
             raise LoginRequired(str(self.request.url.path))
         return self.principal
+
+    @property
+    def brand(self) -> App | None:
+        """The app whose logo and colours the page wears: the current one, or the only one installed."""
+        business = [a for a in self.registry.apps.values() if a.code != "core"]
+        for app in (self.registry.apps.get(current_app(self)), business[0] if len(business) == 1 else None):
+            if app is not None and app.logo:
+                return app
+        return None
+
+    @property
+    def elapsed(self) -> tuple[int, int] | None:
+        """Milliseconds and SQL queries so far, shown small on every page."""
+        started = getattr(self.request.state, "started", None)
+        holder = queries.get(None)
+        if started is None or holder is None:
+            return None
+        return int((time.perf_counter() - started) * 1000), holder[0]
 
     @property
     def ip(self) -> str:
@@ -221,7 +241,7 @@ def can_open(web: Web, target: str) -> bool:
 
 def navigation(web: Web) -> dict[str, Any]:
     if web.principal is None:
-        return {"apps": [], "menus": [], "app": None}
+        return {"apps": [], "menus": [], "app": None, "size": 0}
     t, registry = web.registry.tables, web.registry
     apps = []
     for code, app in sorted(registry.apps.items(), key=lambda item: item[0] == "core"):
@@ -256,4 +276,12 @@ def navigation(web: Web) -> dict[str, Any]:
         matching = [i for i in items if path == base(i) or (base(i) != home and path.startswith(base(i) + "/"))]
         if matching:
             max(matching, key=lambda item: len(base(item))).active = True
-    return {"apps": apps, "menus": menus, "app": registry.apps.get(active)}
+        remembered = dict(
+            pair.split(":", 1) for pair in web.request.cookies.get("keel_menus", "").split(",") if ":" in pair
+        )
+        small = len(items) <= 14
+        for menu in menus:
+            default = small or any(item.active for item in menu["items"])
+            menu["open"] = remembered.get(str(menu["id"]), "1" if default else "0") == "1"
+    size = sum(len(menu["items"]) for menu in menus)
+    return {"apps": apps, "menus": menus, "app": registry.apps.get(active), "size": size}

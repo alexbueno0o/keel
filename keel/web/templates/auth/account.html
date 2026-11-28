@@ -1,31 +1,30 @@
 {% extends "base.html" %}
-{% from "macros.html" import icon, csrf %}
+{% from "macros.html" import icon, csrf, head %}
 {% block title %}Your account{% endblock %}
-{% block crumbs %}<a href="/">Home</a>{{ icon('chevron') }}<span>Account</span>{% endblock %}
 {% block content %}
-<header class="page-head"><div><p class="eyebrow">{{ web.user.email }}</p><h1>Your account</h1></div></header>
+{% call head('record', 'Your account', web.user.email ~ ' · your profile, your password, your access and the places you are signed in') %}{% endcall %}
 {% if first %}<div class="notice" role="status">Choose your own password before you continue.</div>{% endif %}
 <div class="columns">
   <section class="card">
     <h2>Profile</h2>
-    <form method="post" action="/account" class="stack">
+    <form method="post" action="/account" class="fields">
       {{ csrf(web) }}
       <div class="field{% if name_error %} has-error{% endif %}"><label for="name">Name</label><input id="name" name="name" value="{{ web.user.name }}" required>
         {% if name_error %}<p class="error">{{ name_error }}</p>{% endif %}</div>
       <div class="field is-readonly"><label>Email</label><div class="value">{{ web.user.email }}</div></div>
-      <div><button type="submit" class="secondary">Save</button></div>
+      <div class="field"><label>&nbsp;</label><div><button type="submit" class="secondary">Save</button></div></div>
     </form>
   </section>
   <section class="card">
     <h2>Password</h2>
     {% if password_error %}<div class="notice notice-error" role="alert">{{ password_error }}</div>{% endif %}
-    <form method="post" action="/account/password" class="stack">
+    <form method="post" action="/account/password" class="fields">
       {{ csrf(web) }}
       <div class="field"><label for="current">Current password</label><input id="current" type="password" name="current" autocomplete="current-password" required></div>
       <div class="field"><label for="password">New password</label><input id="password" type="password" name="password" autocomplete="new-password" required minlength="{{ settings.password_min_length }}" data-strength>
         <p class="help">At least {{ settings.password_min_length }} characters. Your other sessions are closed when it changes.</p></div>
       <div class="field"><label for="confirm">Repeat it</label><input id="confirm" type="password" name="confirm" autocomplete="new-password" required></div>
-      <div><button type="submit" class="primary">Change password</button></div>
+      <div class="field"><label>&nbsp;</label><div><button type="submit" class="primary">Change password</button></div></div>
     </form>
   </section>
 </div>

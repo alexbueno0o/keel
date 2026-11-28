@@ -1,9 +1,11 @@
-{% macro logo(size=28) -%}
+{% macro logo(app=None, size=26) -%}
 <svg class="logo" width="{{ size }}" height="{{ size }}" viewBox="0 0 32 32" aria-hidden="true">
+{%- if app and app.logo %}{{ app.logo|safe }}{% else %}
   <rect width="32" height="32" rx="8" class="logo-bg"/>
   <path d="M5 9.5h22l-2.2 4.2H7.2z" class="logo-layer"/>
   <path d="M8.2 15.6h15.6l-2.2 4.2H10.4z" class="logo-layer logo-layer-2"/>
   <path d="M11.4 21.7h9.2l-2.2 4.2h-4.8z" class="logo-layer logo-layer-3"/>
+{%- endif %}
 </svg>
 {%- endmacro %}
 
@@ -13,38 +15,90 @@
 {%- elif name == "plus" %}<path d="M12 5v14M5 12h14"/>
 {%- elif name == "download" %}<path d="M12 4v11m-4.5-4.5L12 15l4.5-4.5M5 19.5h14"/>
 {%- elif name == "chevron" %}<path d="m9 6 6 6-6 6"/>
+{%- elif name == "left" %}<path d="m15 6-6 6 6 6"/>
+{%- elif name == "first" %}<path d="m17 6-6 6 6 6M7 6v12"/>
+{%- elif name == "last" %}<path d="m7 6 6 6-6 6M17 6v12"/>
 {%- elif name == "down" %}<path d="m6 9 6 6 6-6"/>
 {%- elif name == "close" %}<path d="M6 6l12 12M18 6 6 18"/>
 {%- elif name == "archive" %}<path d="M4 7h16v3H4zM5.5 10v9h13v-9M10 13.5h4"/>
+{%- elif name == "restore" %}<path d="M4 12a8 8 0 1 0 2.5-5.8M4 4.5v4h4"/>
 {%- elif name == "bolt" %}<path d="M13 3 5 13.5h6L10 21l8-10.5h-6z"/>
 {%- elif name == "history" %}<path d="M4 12a8 8 0 1 0 2.5-5.8M4 4.5v4h4"/><path d="M12 8v4.5l3 2"/>
 {%- elif name == "link" %}<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>
 {%- elif name == "menu" %}<path d="M4 7h16M4 12h16M4 17h16"/>
+{%- elif name == "sidebar" %}<rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M9 4.5v15"/>
 {%- elif name == "moon" %}<path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/>
 {%- elif name == "shield" %}<path d="M12 3 5 6v5.5c0 4.4 3 8 7 9.5 4-1.5 7-5.1 7-9.5V6z"/>
 {%- elif name == "grid" %}<path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/>
+{%- elif name == "table" %}<rect x="3.5" y="4.5" width="17" height="15" rx="1.5"/><path d="M3.5 9.5h17M3.5 14.5h17M9.5 9.5v10"/>
+{%- elif name == "record" %}<path d="M6.5 3.5h7l4 4v13h-11z"/><path d="M13.5 3.5v4h4M9 12h6M9 15.5h6"/>
+{%- elif name == "view" %}<rect x="3.5" y="4.5" width="17" height="15" rx="1.5"/><path d="M3.5 9h17M8 13h3M8 16h6"/>
+{%- elif name == "home" %}<path d="M4 11 12 4l8 7v9h-5.5v-6h-5v6H4z"/>
+{%- elif name == "app" %}<rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/>
+{%- elif name == "lock" %}<rect x="5" y="11" width="14" height="9.5" rx="1.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>
+{%- elif name == "info" %}<circle cx="12" cy="12" r="8.5"/><path d="M12 11v5.5M12 7.8v.2"/>
+{%- elif name == "filter" %}<path d="M4 5h16l-6.2 7.5V19l-3.6-1.8v-4.7z"/>
+{%- elif name == "sort" %}<path class="sort-up" d="m8 9.5 4-4 4 4"/><path class="sort-down" d="m8 14.5 4 4 4-4"/>
+{%- elif name == "up" %}<path d="m6 15 6-6 6 6"/>
+{%- elif name == "copy" %}<rect x="8.5" y="8.5" width="11" height="11" rx="1.5"/><path d="M15.5 8.5v-3a1.5 1.5 0 0 0-1.5-1.5H6A1.5 1.5 0 0 0 4.5 5.5V14A1.5 1.5 0 0 0 6 15.5h2.5"/>
 {%- elif name == "check" %}<path d="m5 12.5 4.5 4.5L19 7.5"/>
 {%- elif name == "user" %}<circle cx="12" cy="8.5" r="3.5"/><path d="M5 20c.8-3.6 3.6-5.5 7-5.5s6.2 1.9 7 5.5"/>
+{%- elif name == "clock" %}<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>
 {%- endif %}
 </svg>
 {%- endmacro %}
 
+{% set KINDS = {
+  'home': ('home', 'Home', 'The start page'),
+  'app': ('app', 'App', 'The start page of an app'),
+  'table': ('table', 'Table', 'A list of records: search, filter in the column headers, sort by clicking a header'),
+  'record': ('record', 'Record', 'One record: its fields, its actions, the records linked to it and its history'),
+  'new': ('plus', 'New record', 'A record that does not exist yet'),
+  'view': ('view', 'View', 'A screen built on the data of a table'),
+  'action': ('bolt', 'Action', 'Something to run on a table or a record'),
+  'admin': ('shield', 'Admin', 'Administration tools'),
+} %}
+
+{% macro kind(name) -%}
+{%- set k = KINDS.get(name, KINDS['view']) -%}
+<span class="kind kind-{{ name }}" title="{{ k[2] }}">{{ icon(k[0]) }}{{ k[1] }}</span>
+{%- endmacro %}
+
+{% macro crumbs(trail) -%}
+{%- for c in trail -%}
+  {%- if not loop.first %}{{ icon('chevron') }}{% endif -%}
+  {%- if loop.last %}<span class="crumb crumb-{{ c.kind }}" aria-current="page">{{ c.title }}</span>
+  {%- else %}<a class="crumb crumb-{{ c.kind }}" href="{{ c.url }}" title="{{ KINDS.get(c.kind, KINDS['view'])[1] }}: {{ c.title }}">{{ c.title }}</a>{% endif -%}
+{%- endfor -%}
+{%- endmacro %}
+
+{# One header for every page: what it is, its name, a line about it, and its buttons always on the right. #}
+{% macro head(type, title, lead='', badge='', code='') -%}
+<header class="page-head">
+  <div class="page-title">
+    {{ kind(type) }}<h1>{{ title }}</h1>{% if code %}<code class="record-id" title="Identifier">{{ code }}</code>{% endif %}{% if badge %}{{ badge }}{% endif %}
+    {% if lead %}<p class="lead" title="{{ lead|striptags }}">{{ lead }}</p>{% endif %}
+  </div>
+  <div class="page-actions">{{ caller() if caller }}</div>
+</header>
+{%- endmacro %}
+
 {% macro csrf(web) %}<input type="hidden" name="csrf" value="{{ web.csrf }}">{% endmacro %}
 
-{% macro widget(w) %}
+{% macro widget(w, form='') %}
 {% set f = w.field %}
 <div class="field{% if w.error %} has-error{% endif %}{% if f.type == 'longtext' %} wide{% endif %}{% if not w.editable %} is-readonly{% endif %}">
-  <label for="f-{{ f.name }}">{{ f.label }}{% if f.required and w.editable %}<span class="req" aria-label="required">*</span>{% endif %}</label>
+  <label for="f-{{ f.name }}" title="{{ f.help or f.label }} ({{ f.name }})">{{ f.label }}{% if f.required and w.editable %}<span class="req" aria-label="required">*</span>{% endif %}</label>
   {% if not w.editable %}
     <div class="value{% if f.type in ('int', 'decimal') %} num{% endif %}" id="f-{{ f.name }}">
       {%- if f.type == 'bool' %}<span class="pill {{ 'pill-on' if w.value else 'pill-off' }}">{{ 'Yes' if w.value else 'No' }}</span>
       {%- elif f.type == 'choice' and w.value %}<span class="pill pill-{{ w.value }}">{{ w.text }}</span>
-      {%- elif f.type == 'ref' and w.value %}<a href="/t/{{ f.ref }}/{{ w.value }}">{{ w.text }}</a>
+      {%- elif f.type == 'ref' and w.value %}<a href="/t/{{ f.ref }}/{{ w.value }}">{{ w.text }}</a><code>#{{ w.value }}</code>
       {%- elif f.type == 'longtext' %}<span class="prose">{{ w.text or '—' }}</span>
       {%- else %}{{ w.text or '—' }}{% endif -%}
     </div>
   {% elif f.type == 'longtext' %}
-    <textarea id="f-{{ f.name }}" name="{{ f.name }}" rows="3" data-autosize>{{ w.input_value }}</textarea>
+    <textarea id="f-{{ f.name }}" name="{{ f.name }}" rows="2" data-autosize>{{ w.input_value }}</textarea>
   {% elif f.type == 'bool' %}
     <label class="switch"><input id="f-{{ f.name }}" type="checkbox" name="{{ f.name }}" {% if w.value %}checked{% endif %}><span></span></label>
   {% elif f.type == 'choice' %}
@@ -82,3 +136,19 @@
 {%- elif f.type == 'datetime' -%}<time datetime="{{ v.isoformat() }}" title="{{ v|display }}">{{ v|display }}</time>
 {%- else -%}{{ v|display|truncate(80) }}{%- endif -%}
 {% endmacro %}
+
+{# The header filter of a column: a free text box, or a list for yes/no and choices. #}
+{% macro column_filter(f, value) -%}
+{%- if f.type == 'bool' -%}
+<select name="c.{{ f.name }}" aria-label="Filter {{ f.label }}" class="col-filter{{ ' on' if value }}">
+  <option value="">All</option><option value="1" {% if value == '1' %}selected{% endif %}>Yes</option><option value="0" {% if value == '0' %}selected{% endif %}>No</option>
+</select>
+{%- elif f.type == 'choice' -%}
+<select name="c.{{ f.name }}" aria-label="Filter {{ f.label }}" class="col-filter{{ ' on' if value }}">
+  <option value="">All</option>{% for c in f.choices %}<option value="{{ c }}" {% if value == c %}selected{% endif %}>{{ c|capitalize }}</option>{% endfor %}
+</select>
+{%- else -%}
+<input type="search" name="c.{{ f.name }}" value="{{ value }}" aria-label="Filter {{ f.label }}" class="col-filter{{ ' on' if value }}"
+       placeholder="{{ describe(f) }}" title="Filter {{ f.label }}: {{ describe(f) }}" autocomplete="off">
+{%- endif -%}
+{%- endmacro %}

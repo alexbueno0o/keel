@@ -22,6 +22,7 @@ from keel import core
 from keel.crud import display
 from keel.db import connect, now
 from keel.errors import KeelError
+from keel.filters import describe
 from keel.registry import Registry
 from keel.security import Auth
 from keel.settings import Settings
@@ -90,7 +91,9 @@ def create_app(settings: Settings | None = None, apps: list[App] | None = None) 
 
     loaders = [FileSystemLoader(a.templates) for a in apps if a.templates] + [FileSystemLoader(HERE / "templates")]
     templates = Jinja2Templates(env=Environment(loader=ChoiceLoader(loaders), autoescape=True))
-    templates.env.globals.update(settings=settings, operations=OPERATIONS, display=display, number=number, qs=qs)
+    templates.env.globals.update(
+        settings=settings, operations=OPERATIONS, display=display, number=number, qs=qs, describe=describe
+    )
     templates.env.filters.update(display=display, number=number, ago=ago, initials=initials, event=event)
 
     web = FastAPI(title=settings.company, docs_url=None, redoc_url=None, openapi_url=None)
@@ -118,6 +121,7 @@ def create_app(settings: Settings | None = None, apps: list[App] | None = None) 
         holder = [0]
         token = queries.set(holder)
         started = time.perf_counter()
+        request.state.started = started
         try:
             response: Response = await call_next(request)
         finally:

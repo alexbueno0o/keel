@@ -86,9 +86,9 @@ def test_hidden_fields_disappear_everywhere(kit) -> None:
         table = conn.execute(sa.select(t.c.id).where(t.c.name == "fc_customers")).scalar()
         conn.execute(p.update().where(p.c.role_id == role, p.c.table_id == table).values(hidden_fields="group_name"))
     vera = kit.client("vera@keel.dev")
-    assert ">Group</a>" not in vera.get("/t/fc_customers").text
+    assert 'data-sort="group_name"' not in vera.get("/t/fc_customers").text
     assert "Group" not in vera.get("/t/fc_customers/export.csv").content.decode("utf-8-sig").splitlines()[0].split(",")
-    assert ">Group</a>" in client.get("/t/fc_customers").text
+    assert 'data-sort="group_name"' in client.get("/t/fc_customers").text
 
 
 def test_health_page_and_repair(kit) -> None:

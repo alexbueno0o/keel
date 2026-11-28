@@ -1,57 +1,51 @@
 {% extends "base.html" %}
-{% from "macros.html" import icon, csrf %}
+{% from "macros.html" import icon, csrf, head %}
 {% block title %}{{ action.title }}{% endblock %}
-{% block crumbs %}<a href="/">Home</a>{{ icon('chevron') }}<a href="/t/{{ spec.name }}">{{ spec.title }}</a>{% if record %}{{ icon('chevron') }}<a href="/t/{{ spec.name }}/{{ record.id }}">{{ title }}</a>{% endif %}{{ icon('chevron') }}<span>{{ action.title }}</span>{% endblock %}
 {% block content %}
-<div class="narrow">
-  <header class="page-head">
-    <div>
-      <p class="eyebrow">{{ title }}</p>
-      <h1>{{ action.title }}</h1>
-      {% if action.help %}<p class="lede">{{ action.help }}</p>{% endif %}
+{% set back = '/t/' ~ spec.name ~ ('/' ~ record.id if record else '') %}
+{% call head('action', action.title, action.help or ('Runs on ' ~ (title if record else 'the whole ' ~ spec.title|lower ~ ' table'))) %}
+  <a class="button ghost" href="{{ back }}" title="Back without running it (Esc)" data-shortcut="back">{{ icon('left') }}Back</a>
+  {% if not reason %}<button type="submit" form="action-form" class="{{ 'danger' if action.danger else 'primary' }}">{{ icon('bolt') }}{{ action.title }}</button>{% endif %}
+{% endcall %}
+{% if reason %}
+  <div class="notice notice-error">{{ icon('info') }}{{ reason }}</div>
+{% else %}
+<form method="post" class="card narrow" id="action-form" enctype="multipart/form-data" {% if action.confirm %}data-confirm="{{ action.confirm }}"{% endif %}>
+  {{ csrf(web) }}
+  <p class="muted">{{ 'Record' if record else 'Table' }}: <strong>{{ title }}</strong>{% if record %} <code>#{{ record.id }}</code>{% endif %}</p>
+  {% if action.inputs or action.upload %}
+  <div class="fields">
+  {% for f in action.inputs %}
+    <div class="field{% if errors.get(f.name) %} has-error{% endif %}">
+      <label for="a-{{ f.name }}">{{ f.label }}{% if f.required %}<span class="req">*</span>{% endif %}</label>
+      {% if f.type == 'ref' %}
+        <div class="combo" data-combo data-source="/t/{{ f.ref }}/options">
+          <input type="hidden" name="{{ f.name }}" value="">
+          <input id="a-{{ f.name }}" type="text" class="combo-input" placeholder="Search…" role="combobox" aria-expanded="false" autocomplete="off">
+          <ul class="combo-list" role="listbox" hidden></ul>
+        </div>
+      {% elif f.type == 'choice' %}
+        <select id="a-{{ f.name }}" name="{{ f.name }}">{% for c in f.choices %}<option value="{{ c }}">{{ c|capitalize }}</option>{% endfor %}</select>
+      {% elif f.type == 'longtext' %}
+        <textarea id="a-{{ f.name }}" name="{{ f.name }}" rows="3"></textarea>
+      {% else %}
+        {% set v = values.get(f.name) %}
+        <input id="a-{{ f.name }}" name="{{ f.name }}" value="{{ v.isoformat()[:10] if f.type == 'date' and v else (v if v is not none else '') }}"
+               type="{{ 'date' if f.type == 'date' else 'text' }}" {% if f.type in ('int', 'decimal') %}inputmode="decimal" class="num"{% endif %}>
+      {% endif %}
+      {% if errors.get(f.name) %}<p class="error">{{ errors[f.name] }}</p>{% elif f.help %}<p class="help">{{ f.help }}</p>{% endif %}
     </div>
-  </header>
-  {% if reason %}
-    <div class="notice notice-error">{{ reason }}</div>
-  {% else %}
-  <form method="post" class="card" enctype="multipart/form-data" {% if action.confirm %}data-confirm="{{ action.confirm }}"{% endif %}>
-    {{ csrf(web) }}
-    <div class="fields">
-    {% for f in action.inputs %}
-      <div class="field{% if errors.get(f.name) %} has-error{% endif %}">
-        <label for="a-{{ f.name }}">{{ f.label }}{% if f.required %}<span class="req">*</span>{% endif %}</label>
-        {% if f.type == 'ref' %}
-          <div class="combo" data-combo data-source="/t/{{ f.ref }}/options">
-            <input type="hidden" name="{{ f.name }}" value="">
-            <input id="a-{{ f.name }}" type="text" class="combo-input" placeholder="Search…" role="combobox" aria-expanded="false" autocomplete="off">
-            <ul class="combo-list" role="listbox" hidden></ul>
-          </div>
-        {% elif f.type == 'choice' %}
-          <select id="a-{{ f.name }}" name="{{ f.name }}">{% for c in f.choices %}<option value="{{ c }}">{{ c|capitalize }}</option>{% endfor %}</select>
-        {% elif f.type == 'longtext' %}
-          <textarea id="a-{{ f.name }}" name="{{ f.name }}" rows="3"></textarea>
-        {% else %}
-          {% set v = values.get(f.name) %}
-          <input id="a-{{ f.name }}" name="{{ f.name }}" value="{{ v.isoformat()[:10] if f.type == 'date' and v else (v if v is not none else '') }}"
-                 type="{{ 'date' if f.type == 'date' else 'text' }}" {% if f.type in ('int', 'decimal') %}inputmode="decimal" class="num"{% endif %}>
-        {% endif %}
-        {% if errors.get(f.name) %}<p class="error">{{ errors[f.name] }}</p>{% elif f.help %}<p class="help">{{ f.help }}</p>{% endif %}
-      </div>
-    {% endfor %}
-    {% if action.upload %}
-      <div class="field wide{% if errors.get('file') %} has-error{% endif %}">
-        <label for="a-file">{{ action.upload }}</label>
-        <input id="a-file" type="file" name="file" accept=".csv,text/csv">
-        {% if errors.get('file') %}<p class="error">{{ errors.file }}</p>{% endif %}
-      </div>
-    {% endif %}
+  {% endfor %}
+  {% if action.upload %}
+    <div class="field wide{% if errors.get('file') %} has-error{% endif %}">
+      <label for="a-file">{{ action.upload }}</label>
+      <input id="a-file" type="file" name="file" accept=".csv,text/csv">
+      {% if errors.get('file') %}<p class="error">{{ errors.file }}</p>{% endif %}
     </div>
-    {% if general %}<div class="notice notice-error">{% for message in general %}<p>{{ message }}</p>{% endfor %}</div>{% endif %}
-    <div class="savebar">
-      <button type="submit" class="{{ 'danger' if action.danger else 'primary' }}">{{ icon('bolt') }}{{ action.title }}</button>
-      <a class="button ghost" href="{{ '/t/' ~ spec.name ~ ('/' ~ record.id if record else '') }}">Cancel</a>
-    </div>
-  </form>
   {% endif %}
-</div>
+  </div>
+  {% else %}<p>Nothing to fill in. Press <strong>{{ action.title }}</strong> to run it.</p>{% endif %}
+  {% if general %}<div class="notice notice-error">{% for message in general %}<p>{{ message }}</p>{% endfor %}</div>{% endif %}
+</form>
+{% endif %}
 {% endblock %}

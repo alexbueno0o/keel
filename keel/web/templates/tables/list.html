@@ -1,55 +1,56 @@
 {% extends "base.html" %}
-{% from "macros.html" import icon %}
+{% from "macros.html" import icon, head, column_filter %}
 {% block title %}{{ spec.title }}{% endblock %}
-{% block crumbs %}<a href="/">Home</a>{{ icon('chevron') }}<span>{{ spec.title }}</span>{% endblock %}
+{% block layout %}fill{% endblock %}
 {% block content %}
-<header class="page-head">
-  <div>
-    <h1>{{ spec.title }}</h1>
-    {% if spec.description %}<p class="lede">{{ spec.description }}</p>{% endif %}
+{% call head('table', spec.title, spec.description, code=spec.name) %}
+  {% if actions %}
+  <div class="btn-group" role="group" aria-label="Actions on the table">
+    {% for a in actions %}<a class="button secondary" href="{{ a.url }}" title="{{ a.action.help }}">{{ icon('bolt') }}{{ a.action.title }}</a>{% endfor %}
   </div>
-  <div class="row-end">
-    {% for a in actions %}
-      <a class="button secondary" href="{{ a.url }}" title="{{ a.action.help }}">{{ a.action.title }}</a>
-    {% endfor %}
-    {% if 'E' in ops %}
-    <details class="menu-button" data-dismiss>
-      <summary class="button secondary">{{ icon('download') }}Export</summary>
-      <div class="dropdown right">
-        <a href="/t/{{ spec.name }}/export.xlsx{{ qs(query) }}" download>Excel (.xlsx)</a>
-        <a href="/t/{{ spec.name }}/export.csv{{ qs(query) }}" download>CSV</a>
-      </div>
-    </details>
-    {% endif %}
-    {% if 'C' in ops and spec.creatable %}
-      <a class="button primary" href="{{ new_url }}" data-shortcut="n">{{ icon('plus') }}New</a>
-    {% endif %}
-  </div>
-</header>
-
-<form class="toolbar" id="filters" method="get" action="/t/{{ spec.name }}"
-      hx-get="/t/{{ spec.name }}" hx-target="#rows" hx-push-url="true" hx-trigger="input changed delay:250ms from:#q, change">
-  <label class="search">{{ icon('search') }}<input id="q" type="search" name="q" value="{{ q }}" placeholder="Search {{ spec.title|lower }}" data-shortcut="/" aria-label="Search"></label>
-  {% for f in facets %}
-    <select name="f.{{ f.name }}" aria-label="{{ f.label }}">
-      <option value="">{{ f.label }}: all</option>
-      {% if f.type == 'bool' %}
-        <option value="1" {% if filters.get(f.name) == '1' %}selected{% endif %}>{{ f.label }}: yes</option>
-        <option value="0" {% if filters.get(f.name) == '0' %}selected{% endif %}>{{ f.label }}: no</option>
-      {% else %}
-        {% for c in f.choices %}<option value="{{ c }}" {% if filters.get(f.name) == c %}selected{% endif %}>{{ f.label }}: {{ c }}</option>{% endfor %}
-      {% endif %}
-    </select>
-  {% endfor %}
-  {% for k, v in filters.items() if k not in facets|map(attribute='name')|list %}<input type="hidden" name="f.{{ k }}" value="{{ v }}">{% endfor %}
-  {% if sort %}<input type="hidden" name="sort" value="{{ sort }}">{% endif %}
-  {% if 'D' in ops %}
-  <label class="toggle"><input type="checkbox" name="archived" value="1" {% if archived %}checked{% endif %}><span>Archived</span></label>
   {% endif %}
-  {% for chip in chips %}
-    <a class="chip" href="/t/{{ spec.name }}{{ chip.clear }}" title="Remove this filter">{{ chip.label }}: <strong>{{ chip.value }}</strong>{{ icon('close') }}</a>
-  {% endfor %}
-</form>
+  {% if 'E' in ops %}
+  <details class="menu-button" data-dismiss>
+    <summary class="button secondary" title="Download the rows that match the filters">{{ icon('download') }}Export</summary>
+    <div class="dropdown right">
+      <button type="button" class="link" data-export="/t/{{ spec.name }}/export.xlsx">Excel (.xlsx)</button>
+      <button type="button" class="link" data-export="/t/{{ spec.name }}/export.csv">CSV</button>
+    </div>
+  </details>
+  {% endif %}
+  {% if 'C' in ops and spec.creatable %}
+  <a class="button primary" href="{{ new_url }}" data-shortcut="n" title="Create a {{ spec.title|lower }} record (N)">{{ icon('plus') }}New</a>
+  {% endif %}
+{% endcall %}
 
-<div id="rows" class="rows">{% include "tables/_rows.html" %}</div>
+<form class="listing" id="listing" method="get" action="/t/{{ spec.name }}"
+      hx-get="/t/{{ spec.name }}" hx-target="#rows" hx-select="#rows" hx-select-oob="#pager,#chips" hx-swap="outerHTML" hx-push-url="true" hx-trigger="submit">
+  <div class="listbar">
+    <label class="search" title="Search every text column at once (/)">{{ icon('search') }}<input id="q" type="search" name="q" value="{{ q }}" placeholder="Search {{ spec.title|lower }}" data-shortcut="/" aria-label="Search" autocomplete="off"></label>
+    {% for k, v in filters.items() %}<input type="hidden" name="f.{{ k }}" value="{{ v }}">{% endfor %}
+    <input type="hidden" name="sort" value="{{ sort }}">
+    <div class="chips" id="chips">{% include "tables/_chips.html" %}</div>
+    {% if 'D' in ops %}<label class="toggle" title="Show archived records instead of the current ones"><input type="checkbox" name="archived" value="1" {% if archived %}checked{% endif %}><span>Archived</span></label>{% endif %}
+    <div class="pager" id="pager">{% include "tables/_pager.html" %}</div>
+  </div>
+  <div class="table-scroll">
+    <table class="data" data-sortable>
+      <thead>
+        <tr class="labels">
+          {% for f in columns %}
+          {% set active = sort.lstrip('-') == f.name %}
+          <th scope="col" class="{{ 'num' if f.type in ('int', 'decimal') }}{{ ' id' if f.name == 'id' }}" data-sort="{{ f.name }}"
+              {% if active %}aria-sort="{{ 'descending' if sort.startswith('-') else 'ascending' }}"{% endif %}>
+            <button type="button" title="Sort by {{ f.label }}{{ ' (' ~ f.name ~ ')' if f.label|lower != f.name }}">{{ f.label }}{{ icon('sort') }}</button>
+          </th>
+          {% endfor %}
+        </tr>
+        <tr class="filters">
+          {% for f in columns %}<th>{{ column_filter(f, column_filters.get(f.name, '')) }}</th>{% endfor %}
+        </tr>
+      </thead>
+      {% include "tables/_rows.html" %}
+    </table>
+  </div>
+</form>
 {% endblock %}

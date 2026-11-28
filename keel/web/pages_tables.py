@@ -15,10 +15,12 @@ from keel.crud import EMPTY, Repo, coerce, display
 from keel.errors import Forbidden, Invalid, NotFound
 from keel.exports import matrix, to_csv, to_xlsx
 from keel.spec import Action, Table
+from keel.web import trail
 from keel.web.forms import groups, submitted
 from keel.web.kernel import Web, form_of, signed_in
 
 router = APIRouter(prefix="/t")
+PAGE_SIZES = (25, 50, 100, 200)
 
 
 def spec_of(web: Web, table: str, op: str = "R") -> Table:
@@ -29,10 +31,16 @@ def spec_of(web: Web, table: str, op: str = "R") -> Table:
 
 
 def filters_of(web: Web) -> dict[str, str]:
+    """Exact filters, f.name=value: the parent a list belongs to, or a link such as ?f.status=pending."""
     return {k[2:]: v for k, v in web.request.query_params.items() if k.startswith("f.") and v not in EMPTY}
 
 
-def chips(repo: Repo, spec: Table, filters: dict[str, str]) -> list[dict[str, str]]:
+def columns_of(web: Web) -> dict[str, str]:
+    """Filters typed in the column headers, c.name=text."""
+    return {k[2:]: v.strip() for k, v in web.request.query_params.items() if k.startswith("c.") and v.strip()}
+
+
+def chips(repo: Repo, spec: Table, filters: dict[str, str], pinned: str | None) -> list[dict[str, Any]]:
     out = []
     for name, value in filters.items():
         if not spec.has(name):
@@ -42,7 +50,10 @@ def chips(repo: Repo, spec: Table, filters: dict[str, str]) -> list[dict[str, st
         if f.type == "ref" and f.ref and value.isdigit():
             text = repo.labels(f.ref, [int(value)]).get(int(value), f"#{value}")
         rest = {f"f.{k}": v for k, v in filters.items() if k != name}
-        out.append({"label": f.label, "value": text, "clear": f"?{urlencode(rest)}"})
+        url = f"/t/{f.ref}/{value}" if f.ref else ""
+        out.append(
+            {"label": f.label, "value": text, "clear": f"?{urlencode(rest)}", "pinned": name == pinned, "url": url}
+        )
     return out
 
 
@@ -83,38 +94,44 @@ def table_list(
     q: str = "",
     sort: str = "",
     page: int = 1,
+    size: int = 0,
     archived: int = 0,
     saved: int = 0,
 ) -> Response:
     spec = spec_of(web, table)
     repo = web.repo
-    filters = filters_of(web)
+    filters, columns = filters_of(web), columns_of(web)
+    size = size if size in PAGE_SIZES else web.settings.page_size
     result = repo.page(
-        table, search=q, filters=filters, sort=sort, number=page, size=web.settings.page_size, archived=bool(archived)
+        table, search=q, filters=filters, columns=columns, sort=sort, number=page, size=size, archived=bool(archived)
     )
-    hidden = web.access.hidden(table) if web.principal else set()
+    hidden = web.access.hidden(table)
+    path, pinned = trail.for_list(web, spec, filters)
+    query = web.request.url.query
+    here = web.request.url.path + (f"?{query}" if query else "")
+    fixed = {k: v for k, v in web.request.query_params.items() if k.startswith("f.") or k in ("q", "sort", "archived")}
     context: dict[str, Any] = {
         "spec": spec,
+        "trail": path,
         "result": result,
-        "columns": [f for f in spec.columns if f.name not in hidden],
+        "columns": [f for f in spec.columns if f.name not in hidden and f.name != pinned],
         "refs": repo.references(table, result.rows),
         "q": q,
         "sort": sort,
         "archived": archived,
         "saved": saved,
         "filters": filters,
-        "chips": chips(repo, spec, filters),
-        "facets": [
-            f for f in spec.own_fields if f.type in ("choice", "bool") and not f.hidden and f.name not in hidden
-        ],
-        "query": {k: v for k, v in web.request.query_params.items() if k not in ("page", "saved")},
-        "ops": web.access.operations(table) if web.principal else set(),
+        "column_filters": columns,
+        "fixed": fixed,
+        "chips": chips(repo, spec, filters, pinned),
+        "here": here,
+        "ops": web.access.operations(table),
         "actions": action_links(web, spec, None),
         "new_url": spec.new_view
-        or f"/t/{table}/new" + (f"?{urlencode({f'f.{k}': v for k, v in filters.items()})}" if filters else ""),
+        or f"/t/{table}/new?" + urlencode({**{f"f.{k}": v for k, v in filters.items()}, "back": here}),
     }
-    if web.request.headers.get("HX-Target") == "rows":
-        return web.render("tables/_rows.html", **context)
+    if web.request.headers.get("HX-Request"):
+        return web.render("tables/_listing.html", **context)
     return web.render("tables/list.html", **context)
 
 
@@ -127,7 +144,7 @@ def table_options(table: str, web: Web = Depends(signed_in), q: str = "") -> Res
 def table_export(table: str, fmt: str, web: Web = Depends(signed_in), q: str = "", sort: str = "") -> Response:
     spec = spec_of(web, table, "E")
     repo = web.repo
-    rows = repo.all(table, search=q, filters=filters_of(web), sort=sort)
+    rows = repo.all(table, search=q, filters=filters_of(web), columns=columns_of(web), sort=sort)
     header, body = matrix(repo, table, rows)
     repo.audit("export", table, None, {"rows": [None, len(rows)], "format": [None, fmt]})
     name = spec.title.replace(" ", "_")
@@ -151,52 +168,75 @@ def back_to(form: Any) -> str:
     return target if target.startswith("/") and not target.startswith("//") else ""
 
 
+def with_saved(url: str, record_id: int) -> str:
+    """Back to a list, with the saved row highlighted."""
+    if "/t/" not in url or url.rstrip("/").split("?")[0].count("/") != 2:
+        return url
+    return f"{url}{'&' if '?' in url else '?'}saved={record_id}"
+
+
+def linked(web: Web, spec: Table, row: dict[str, Any]) -> list[dict[str, Any]]:
+    """Rows of other tables that point to this record, and through which field."""
+    out = []
+    for child, column in web.registry.children.get(spec.name, []):
+        if child in spec.hidden_children or child.startswith(("aud_", "sys_outbox")) or not web.access.can(child, "R"):
+            continue
+        if column in ("created_by", "updated_by"):
+            continue
+        child_spec = web.registry.spec(child)
+        out.append(
+            {
+                "title": child_spec.title,
+                "table": child,
+                "field": child_spec.field(column).label,
+                "count": web.repo.count(child, {column: row["id"]}),
+                "url": f"/t/{child}?f.{column}={row['id']}",
+                "add": f"/t/{child}/new?f.{column}={row['id']}"
+                if web.access.can(child, "C") and child_spec.creatable
+                else "",
+            }
+        )
+    return out
+
+
+def path_to(web: Web, spec: Table, row: dict[str, Any], back: str, creating: bool) -> list[trail.Crumb]:
+    """The trail of a record; the table step returns to the exact list the person came from."""
+    path = trail.above(web, spec, row) if creating else trail.for_record(web, spec, row)
+    if creating:
+        path.append(trail.Crumb("New", f"/t/{spec.name}/new", "new"))
+    if back.startswith(f"/t/{spec.name}?") or back == f"/t/{spec.name}":
+        index = -2
+        path[index] = trail.Crumb(path[index].title, back, "table")
+    return path
+
+
 def record_page(
     web: Web, spec: Table, row: dict[str, Any], errors: dict[str, str] | None = None, status: int = 200
 ) -> Response:
     repo = web.repo
     creating = "id" not in row
-    can_write = web.principal is not None and web.access.can(spec.name, "C" if creating else "U")
+    can_write = web.access.can(spec.name, "C" if creating else "U")
     if not creating and row.get("archived"):
         can_write = False
-    related = []
-    if not creating:
-        for child, column in web.registry.children.get(spec.name, []):
-            if (
-                child in spec.hidden_children
-                or child.startswith(("aud_", "sys_outbox"))
-                or not web.access.can(child, "R")
-            ):
-                continue
-            if column in ("created_by", "updated_by"):
-                continue
-            child_spec = web.registry.spec(child)
-            related.append(
-                {
-                    "title": child_spec.title,
-                    "count": repo.count(child, {column: row["id"]}),
-                    "url": f"/t/{child}?f.{column}={row['id']}",
-                    "add": f"/t/{child}/new?f.{column}={row['id']}"
-                    if web.access.can(child, "C") and child_spec.creatable
-                    else "",
-                }
-            )
+    back = back_to(web.request.query_params)
     return web.render(
         "tables/record.html",
         status=status,
         spec=spec,
         row=row,
         creating=creating,
-        title=f"New {spec.title.lower().rstrip('s')}" if creating else repo.label(spec.name, row),
+        trail=path_to(web, spec, row, back, creating),
+        title=spec.title if creating else repo.label(spec.name, row),
         groups=groups(repo, spec, row, errors, creating, can_write),
         can_write=can_write,
         can_archive=not creating and web.access.can(spec.name, "D"),
+        can_copy=not creating and web.access.can(spec.name, "C") and spec.creatable and not spec.new_view,
         actions=[] if creating else action_links(web, spec, row),
-        related=related,
+        related=[] if creating else linked(web, spec, row),
         history=[] if creating else repo.history(spec.name, row["id"]),
         users=repo.references(spec.name, [row]) if not creating else {},
         errors=errors or {},
-        back=back_to(web.request.query_params),
+        back=back,
         display=display,
     )
 
@@ -209,6 +249,10 @@ def record_new(table: str, web: Web = Depends(signed_in)) -> Response:
     if not spec.creatable:
         raise Forbidden("Records of this table are created by the system.")
     row: dict[str, Any] = {f.name: f.default for f in spec.own_fields if f.default is not None}
+    source = web.request.query_params.get("copy", "")
+    if source.isdigit():
+        original = web.repo.require(table, int(source))
+        row.update({f.name: original[f.name] for f in web.repo.writable(table, True) if f.name in original})
     for name, value in filters_of(web).items():
         if spec.has(name):
             with suppress(ValueError):
@@ -226,10 +270,11 @@ def record_create(table: str, web: Web = Depends(signed_in), form: FormData = De
             record_id = repo.create(table, data)
     except Invalid as exc:
         return record_page(web, spec, {**data}, exc.errors, 422)
-    after = str(form.get("after", ""))
-    if after == "new":
-        return web.redirect(f"/t/{table}/new", "Saved. Here is another one.")
-    return web.redirect(f"/t/{table}?saved={record_id}", "Saved.")
+    back = back_to(form)
+    if str(form.get("after", "")) == "new":
+        query = web.request.url.query
+        return web.redirect(web.request.url.path + (f"?{query}" if query else ""), "Saved. Here is another one.")
+    return web.redirect(with_saved(back or f"/t/{table}", record_id), "Saved.")
 
 
 @router.get("/{table}/{record_id:int}")
@@ -251,7 +296,7 @@ def record_save(
             repo.update(table, record_id, data, version)
     except Invalid as exc:
         return record_page(web, spec, {**repo.require(table, record_id), **data}, exc.errors, 422)
-    return web.redirect(back_to(form) or f"/t/{table}?saved={record_id}", "Saved.")
+    return web.redirect(with_saved(back_to(form) or f"/t/{table}", record_id), "Saved.")
 
 
 @router.post("/{table}/{record_id:int}/archive")
@@ -280,8 +325,10 @@ def action_page(
     web: Web, spec: Table, action: Action, record: dict[str, Any] | None, errors: dict[str, str] | None = None
 ) -> Response:
     ctx = ActionContext(web.repo, spec, action, record, settings=web.settings)
+    path = trail.for_record(web, spec, record) if record else trail.for_list(web, spec, {})[0]
     return web.render(
         "tables/action.html",
+        trail=[*path, trail.Crumb(action.title, str(web.request.url.path), "action")],
         spec=spec,
         action=action,
         record=record,

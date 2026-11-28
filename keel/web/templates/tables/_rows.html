@@ -1,43 +1,18 @@
-{% from "macros.html" import cell, icon %}
-{% if result.rows %}
-<div class="table-wrap">
-<table class="data">
-  <thead>
-    <tr>
-      {% for f in columns %}
-      {% set active = sort.lstrip('-') == f.name %}
-      <th scope="col" class="{% if f.type in ('int', 'decimal') %}num{% endif %}" {% if active %}aria-sort="{{ 'descending' if sort.startswith('-') else 'ascending' }}"{% endif %}>
-        <a href="/t/{{ spec.name }}{{ qs(query, sort=('-' ~ f.name) if sort == f.name else f.name) }}"
-           hx-get="/t/{{ spec.name }}{{ qs(query, sort=('-' ~ f.name) if sort == f.name else f.name) }}" hx-target="#rows" hx-push-url="true">{{ f.label }}</a>
-      </th>
-      {% endfor %}
-    </tr>
-  </thead>
-  <tbody>
-    {% for row in result.rows %}
-    <tr data-href="/t/{{ spec.name }}/{{ row.id }}" class="{{ 'saved' if saved == row.id }}{{ ' archived' if row.archived }}">
-      {% for f in columns %}
-      <td class="{% if f.type in ('int', 'decimal') %}num{% endif %}{% if loop.first %} id{% endif %}">
-        {%- if loop.index == 2 or (loop.first and columns|length == 1) %}<a href="/t/{{ spec.name }}/{{ row.id }}">{{ cell(f, row, refs) }}</a>{% else %}{{ cell(f, row, refs) }}{% endif -%}
-      </td>
-      {% endfor %}
-    </tr>
+{% from "macros.html" import cell %}
+<tbody id="rows">
+  {% for row in result.rows %}
+  {% set url = '/t/' ~ spec.name ~ '/' ~ row.id ~ '?back=' ~ here|urlencode %}
+  <tr data-href="{{ url }}" class="{{ 'saved' if saved == row.id }}{{ ' archived' if row.archived }}">
+    {% for f in columns %}
+    <td class="{{ 'num' if f.type in ('int', 'decimal') }}{{ ' id' if f.name == 'id' }}">
+      {%- if loop.index == 2 or (loop.first and columns|length == 1) %}<a href="{{ url }}">{{ cell(f, row, refs) }}</a>{% else %}{{ cell(f, row, refs) }}{% endif -%}
+    </td>
     {% endfor %}
-  </tbody>
-</table>
-</div>
-<footer class="pager">
-  <span>{{ result.total|number }} record{{ 's' if result.total != 1 }}{% if result.pages > 1 %} · page {{ result.number }} of {{ result.pages }}{% endif %}</span>
-  {% if result.pages > 1 %}
-  <span class="row-end">
-    {% if result.number > 1 %}<a class="button secondary small" href="/t/{{ spec.name }}{{ qs(query, page=result.number - 1) }}" hx-get="/t/{{ spec.name }}{{ qs(query, page=result.number - 1) }}" hx-target="#rows" hx-push-url="true">Previous</a>{% endif %}
-    {% if result.number < result.pages %}<a class="button secondary small" href="/t/{{ spec.name }}{{ qs(query, page=result.number + 1) }}" hx-get="/t/{{ spec.name }}{{ qs(query, page=result.number + 1) }}" hx-target="#rows" hx-push-url="true">Next</a>{% endif %}
-  </span>
-  {% endif %}
-</footer>
-{% else %}
-<div class="empty">
-  <p class="empty-title">{% if q or filters %}Nothing matches{% elif archived %}Nothing archived{% else %}No {{ spec.title|lower }} yet{% endif %}</p>
-  <p>{% if q or filters %}Try other words or remove a filter.{% elif 'C' in ops and spec.creatable %}Create the first one with <strong>New</strong>.{% endif %}</p>
-</div>
-{% endif %}
+  </tr>
+  {% else %}
+  <tr class="empty-row"><td colspan="{{ columns|length }}">
+    <strong>{% if q or filters or column_filters %}Nothing matches{% elif archived %}Nothing archived{% else %}No {{ spec.title|lower }} yet{% endif %}</strong>
+    <span>{% if column_filters or q %}Change or clear the filters in the column headers.{% elif 'C' in ops and spec.creatable %}Create the first one with <strong>New</strong>.{% endif %}</span>
+  </td></tr>
+  {% endfor %}
+</tbody>

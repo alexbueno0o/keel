@@ -21,6 +21,7 @@ from keel.access import Principal, Rows
 from keel.context import SaveContext
 from keel.db import new_id, now
 from keel.errors import Conflict, Forbidden, Invalid, NotFound, OutOfScope
+from keel.filters import clause as column_filter
 from keel.registry import Registry
 from keel.spec import Field, Table
 
@@ -114,25 +115,44 @@ class Repo:
         *,
         search: str = "",
         filters: dict[str, str] | None = None,
+        columns: dict[str, str] | None = None,
         sort: str = "",
         number: int = 1,
         size: int = 50,
         archived: bool = False,
     ) -> Page:
         self.allow(table, "R")
-        query = self.narrow(table, self.select(table, archived=archived), search, filters)
+        query = self.narrow(table, self.select(table, archived=archived), search, filters, columns)
         total = self.conn.execute(sa.select(sa.func.count()).select_from(query.subquery())).scalar_one()
         number = max(1, min(number, max(1, math.ceil(total / size))))
         query = query.order_by(*self.ordering(table, sort)).limit(size).offset((number - 1) * size)
         return Page([dict(r._mapping) for r in self.conn.execute(query)], total, number, size)
 
-    def all(self, table: str, *, search: str = "", filters: dict[str, str] | None = None, sort: str = "") -> list[dict]:
+    def all(
+        self,
+        table: str,
+        *,
+        search: str = "",
+        filters: dict[str, str] | None = None,
+        columns: dict[str, str] | None = None,
+        sort: str = "",
+    ) -> list[dict]:
         self.allow(table, "E")
-        query = self.narrow(table, self.select(table, "E"), search, filters).order_by(*self.ordering(table, sort))
+        query = self.narrow(table, self.select(table, "E"), search, filters, columns)
+        query = query.order_by(*self.ordering(table, sort))
         return [dict(r._mapping) for r in self.conn.execute(query)]
 
-    def narrow(self, table: str, query: sa.Select, search: str, filters: dict[str, str] | None) -> sa.Select:
+    def narrow(
+        self,
+        table: str,
+        query: sa.Select,
+        search: str,
+        filters: dict[str, str] | None,
+        columns: dict[str, str] | None = None,
+    ) -> sa.Select:
+        """Search across the text fields, exact filters (f.name) and the filters typed in each column (c.name)."""
         spec, t = self.spec(table), self.registry.table(table)
+        hidden = self.principal.hidden(table)
         search = search.strip()
         if search:
             pattern = "%" + search.lower().replace("%", r"\%").replace("_", r"\_") + "%"
@@ -141,10 +161,16 @@ class Repo:
                 clauses.append(t.c.id == int(search))
             query = query.where(sa.or_(*clauses) if clauses else sa.false())
         for name, raw in (filters or {}).items():
-            if spec.has(name) and raw not in EMPTY and name not in self.principal.hidden(table):
+            if spec.has(name) and raw not in EMPTY and name not in hidden:
                 try:
                     query = query.where(t.c[name] == coerce(spec.field(name), raw))
                 except ValueError:
+                    query = query.where(sa.false())
+        for name, raw in (columns or {}).items():
+            if spec.has(name) and raw and raw.strip() and name not in hidden:
+                try:
+                    query = query.where(column_filter(spec, t, spec.field(name), raw, self.registry))
+                except (ValueError, IndexError):
                     query = query.where(sa.false())
         return query
 
