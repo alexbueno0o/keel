@@ -62,7 +62,7 @@ class Session:
         page.fill("#email", email)
         page.fill("#password", PASSWORD)
         page.click("button[type=submit]")
-        page.wait_for_url(f"{self.base_url}/")
+        page.wait_for_url(lambda url: not url.endswith("/login"))
         return page
 
 

@@ -163,7 +163,10 @@ async def form_of(request: Request) -> FormData:
 
 
 def open_web(request: Request, _: None = Depends(csrf_guard)) -> Iterator[Web]:
-    """One transaction per request, committed when the page succeeds and rolled back when it fails."""
+    """One transaction per request, committed when the page succeeds and rolled back when it fails.
+
+    Routes take it with scope="function", so the commit happens before the response leaves: a
+    browser that follows a redirect at once always finds what the previous request saved."""
     kernel = kernel_of(request)
     with kernel.engine.begin() as conn:
         web = Web(request, kernel, conn)
@@ -181,7 +184,12 @@ def open_web(request: Request, _: None = Depends(csrf_guard)) -> Iterator[Web]:
         yield web
 
 
-def signed_in(web: Web = Depends(open_web)) -> Web:
+def anyone(web: Web = Depends(open_web, scope="function")) -> Web:
+    """Pages open to everybody, signed in or not."""
+    return web
+
+
+def signed_in(web: Web = Depends(anyone)) -> Web:
     url = web.request.url
     if web.user is None:
         raise LoginRequired(url.path + (f"?{url.query}" if url.query else ""))
@@ -237,5 +245,15 @@ def navigation(web: Web) -> dict[str, Any]:
             url = row.target if row.target.startswith("/") else f"/t/{row.target}"
             if not menus or menus[-1]["id"] != row.id:
                 menus.append({"id": row.id, "title": row.menu, "items": []})
-            menus[-1]["items"].append(NavItem(row.name, url, path == url.split("?")[0] or path.startswith(url + "/")))
+            menus[-1]["items"].append(NavItem(row.name, url))
+        # One current item, the most specific. The app's home only counts on itself, not below it.
+        home = (registry.apps[active].home or f"/{active}") if active in registry.apps else ""
+
+        def base(item: NavItem) -> str:
+            return item.url.split("?")[0]
+
+        items = [item for menu in menus for item in menu["items"]]
+        matching = [i for i in items if path == base(i) or (base(i) != home and path.startswith(base(i) + "/"))]
+        if matching:
+            max(matching, key=lambda item: len(base(item))).active = True
     return {"apps": apps, "menus": menus, "app": registry.apps.get(active)}

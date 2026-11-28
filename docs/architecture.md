@@ -91,7 +91,7 @@ Web pages wrap each write in a savepoint, so a rejected save rolls back cleanly 
 
 ## The web layer (`keel/web/`)
 
-- **One transaction per request.** The `open_web` dependency opens it, loads the session and the principal, and commits only if the page succeeds.
+- **One transaction per request.** The `open_web` dependency opens it, loads the session and the principal, and commits only if the page succeeds, before the response leaves. Pages take it through `anyone` or `signed_in`.
 - **Universal pages** in `pages_tables.py` serve any table: `/t/{table}` (list), `/t/{table}/new`, `/t/{table}/{id}`, archive and restore, `/t/{table}/actions/{code}`, `/t/{table}/{id}/actions/{code}`, `/t/{table}/options` (searchable dropdowns) and `/t/{table}/export.{csv,xlsx}`.
 - **Apps add routers** for their own screens and reuse the same context, templates and macros.
 - **Templates** are Jinja with a shared `macros.html` for widgets, cells and icons. Apps can override any template by shipping one with the same name.

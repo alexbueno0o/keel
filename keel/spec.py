@@ -252,6 +252,7 @@ class App:
     home: str | None = None
     accent: str = ""
     screens: dict[str, tuple[str, str]] = field(default_factory=dict)
+    accounts: tuple[tuple[str, str, str], ...] = ()
 
     def __post_init__(self) -> None:
         for table in self.tables:

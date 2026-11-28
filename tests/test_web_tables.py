@@ -130,4 +130,20 @@ def test_palette_lists_what_the_person_can_open(kit) -> None:
 def test_home_shows_apps_and_pending_requests(kit) -> None:
     page = kit.client("admin@keel.dev").get("/").text
     assert "Forecast" in page and "Delivery" in page and "waiting for access" in page
-    assert "waiting for access" not in kit.client("vera@keel.dev").get("/").text
+    assert "waiting for access" not in kit.client("nora@keel.dev").get("/").text
+
+
+def test_people_with_a_single_app_go_straight_to_it(kit) -> None:
+    response = kit.client("vera@keel.dev").get("/", follow_redirects=False)
+    assert response.status_code == 303 and response.headers["location"] == "/forecast"
+
+
+def test_one_menu_item_is_current(kit) -> None:
+    import re
+
+    client = kit.client("planner@keel.dev")
+    current = lambda url: re.findall(r'<li><a href="([^"]+)" aria-current="page">', client.get(url).text)  # noqa: E731
+    # the app switcher marks the app; the menu marks at most one item
+    assert current("/forecast") == ["/forecast", "/forecast"]
+    assert current("/forecast/campaigns/1") == ["/forecast"]
+    assert current("/t/fc_campaigns/1") == ["/forecast", "/t/fc_campaigns"]

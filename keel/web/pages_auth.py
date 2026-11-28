@@ -16,7 +16,7 @@ from keel.db import new_id, now
 from keel.errors import NotFound
 from keel.mail import queue
 from keel.security import hash_password, password_problem, verify_password
-from keel.web.kernel import SESSION_COOKIE, Web, form_of, open_web, signed_in
+from keel.web.kernel import SESSION_COOKIE, Web, anyone, form_of, signed_in
 
 router = APIRouter()
 
@@ -31,22 +31,32 @@ def local(target: str) -> str:
     return target if target.startswith("/") and not target.startswith("//") else "/"
 
 
+def demo_accounts(web: Web) -> list[tuple[str, str, str]]:
+    seen: dict[str, tuple[str, str, str]] = {}
+    for app in web.registry.apps.values():
+        for account in app.accounts:
+            seen.setdefault(account[0], account)
+    return list(seen.values())
+
+
 @router.get("/login")
-def login_page(web: Web = Depends(open_web), next: str = "/") -> Response:
+def login_page(web: Web = Depends(anyone), next: str = "/") -> Response:
     if web.user:
         return web.redirect(local(next))
-    return web.render("auth/login.html", next=local(next))
+    return web.render("auth/login.html", next=local(next), accounts=demo_accounts(web))
 
 
 @router.post("/login")
-def login(web: Web = Depends(open_web), form: FormData = Depends(form_of)) -> Response:
+def login(web: Web = Depends(anyone), form: FormData = Depends(form_of)) -> Response:
     address, password = str(form.get("email", "")), str(form.get("password", ""))
     target = local(str(form.get("next", "/")))
     user, problem = web.kernel.auth.authenticate(web.conn, address, password)
     if user is None:
         known = web.kernel.auth.user_by_email(web.conn, address)
         audit(web, "sign_in_failed", known.id if known else None, {"email": [None, address[:120]]})
-        return web.render("auth/login.html", status=400, error=problem, email=address, next=target)
+        return web.render(
+            "auth/login.html", status=400, error=problem, email=address, next=target, accounts=demo_accounts(web)
+        )
     raw = web.kernel.auth.open_session(web.conn, user.id, web.ip, web.request.headers.get("user-agent", ""))
     audit(web, "sign_in", user.id)
     web.cookies.append((SESSION_COOKIE, raw))
@@ -54,7 +64,7 @@ def login(web: Web = Depends(open_web), form: FormData = Depends(form_of)) -> Re
 
 
 @router.post("/logout")
-def logout(web: Web = Depends(open_web)) -> Response:
+def logout(web: Web = Depends(anyone)) -> Response:
     if web.session:
         web.kernel.auth.close_session(web.conn, web.session.id)
         audit(web, "sign_out", web.session.user_id)
@@ -75,14 +85,14 @@ def requestable_roles(web: Web) -> list[Any]:
 
 
 @router.get("/register")
-def register_page(web: Web = Depends(open_web)) -> Response:
+def register_page(web: Web = Depends(anyone)) -> Response:
     if not web.settings.registration:
         raise NotFound("Registration is closed. Ask an administrator for an account.")
     return web.render("auth/register.html", roles=requestable_roles(web), values={})
 
 
 @router.post("/register")
-def register(web: Web = Depends(open_web), form: FormData = Depends(form_of)) -> Response:
+def register(web: Web = Depends(anyone), form: FormData = Depends(form_of)) -> Response:
     if not web.settings.registration:
         raise NotFound("Registration is closed. Ask an administrator for an account.")
     values = {k: str(form.get(k, "")).strip() for k in ("name", "email", "password", "confirm", "role_id", "message")}
@@ -143,12 +153,12 @@ def register(web: Web = Depends(open_web), form: FormData = Depends(form_of)) ->
 
 
 @router.get("/forgot")
-def forgot_page(web: Web = Depends(open_web)) -> Response:
+def forgot_page(web: Web = Depends(anyone)) -> Response:
     return web.render("auth/forgot.html")
 
 
 @router.post("/forgot")
-def forgot(web: Web = Depends(open_web), form: FormData = Depends(form_of)) -> Response:
+def forgot(web: Web = Depends(anyone), form: FormData = Depends(form_of)) -> Response:
     address = str(form.get("email", ""))
     user = web.kernel.auth.user_by_email(web.conn, address)
     link = ""
@@ -173,7 +183,7 @@ def forgot(web: Web = Depends(open_web), form: FormData = Depends(form_of)) -> R
 
 
 @router.get("/reset/{raw}")
-def reset_page(raw: str, web: Web = Depends(open_web)) -> Response:
+def reset_page(raw: str, web: Web = Depends(anyone)) -> Response:
     if web.kernel.auth.redeem_link(web.conn, raw) is None:
         return web.render(
             "auth/notice.html", status=410, title="This link has expired", message="Ask for a new one.", retry=True
@@ -182,7 +192,7 @@ def reset_page(raw: str, web: Web = Depends(open_web)) -> Response:
 
 
 @router.post("/reset/{raw}")
-def reset(raw: str, web: Web = Depends(open_web), form: FormData = Depends(form_of)) -> Response:
+def reset(raw: str, web: Web = Depends(anyone), form: FormData = Depends(form_of)) -> Response:
     link = web.kernel.auth.redeem_link(web.conn, raw)
     if link is None:
         return web.render(

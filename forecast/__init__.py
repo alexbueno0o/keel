@@ -49,6 +49,13 @@ app = App(
     static=str(HERE / "static"),
     demo=demo,
     home="/forecast",
+    accounts=(
+        ("admin@keel.dev", "Ada Admin", "Superuser: sees and does everything"),
+        ("planner@keel.dev", "Paul Planner", "Runs the campaigns for every customer"),
+        ("nora@keel.dev", "Nora North", "Sales manager: Northwind and Halvard only"),
+        ("sam@keel.dev", "Sam South", "Sales manager: South America only"),
+        ("vera@keel.dev", "Vera Viewer", "Reads everything, changes nothing"),
+    ),
     screens={
         "/forecast": ("Campaigns overview", "fc_campaigns"),
         "/forecast/campaigns/new": ("New campaign", "fc_campaigns:C"),

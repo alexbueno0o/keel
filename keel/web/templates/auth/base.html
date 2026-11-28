@@ -17,15 +17,7 @@
       <path d="M-50 {{ 120 + i * 32 }} C 120 {{ 60 + i * 30 }}, 260 {{ 220 + i * 30 }}, 380 {{ 150 + i * 31 }} S 560 {{ 90 + i * 33 }}, 680 {{ 170 + i * 30 }}"/>
       {% endfor %}
     </svg>
-    <div class="auth-pitch">
-      <p class="eyebrow">Business apps on one keel</p>
-      <h2>Declare a table once.<br>Get screens, access and audit everywhere.</h2>
-      <ul>
-        <li>Roles and row-level scopes, managed as data</li>
-        <li>Every change recorded, field by field</li>
-        <li>SQLite, PostgreSQL, SQL Server or MySQL</li>
-      </ul>
-    </div>
+    {% include "auth/pitch.html" %}
   </section>
   <main class="auth-main">
     <div class="auth-card">{% block content %}{% endblock %}</div>

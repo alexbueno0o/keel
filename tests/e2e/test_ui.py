@@ -13,8 +13,7 @@ def test_demo_accounts_fill_the_sign_in_form(ui) -> None:
     page.click("[data-demo='vera@keel.dev']")
     expect(page.locator("#email")).to_have_value("vera@keel.dev")
     page.click("button[type=submit]")
-    expect(page.get_by_role("heading", name="Hello, Vera")).to_be_visible()
-    expect(page.locator(".app-card")).to_have_count(1)
+    expect(page).to_have_url(re.compile(r"/forecast$"), timeout=5000)
 
 
 def test_the_palette_jumps_anywhere(ui) -> None:

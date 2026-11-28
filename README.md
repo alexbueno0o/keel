@@ -159,7 +159,7 @@ More detail in [docs/architecture.md](docs/architecture.md). To build your own a
 
 ```bash
 pip install -e ".[dev]" && playwright install chromium
-pytest                 # 127 tests: access, writes, installer, web flows, both apps
+pytest                 # 129 tests: access, writes, installer, web flows, both apps
 pytest -m e2e          # the app in Chromium: keyboard grid, palette, board, phone layout
 KEEL_TEST_DATABASE_URL=postgresql+psycopg://… pytest   # the same suite on another engine
 ```

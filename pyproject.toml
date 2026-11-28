@@ -4,14 +4,14 @@ build-backend = "hatchling.build"
 
 [project]
 name = "keel"
-version = "1.0.0"
+version = "1.1.0"
 description = "A metadata-driven kernel for business applications on any SQL engine."
 readme = "README.md"
 license = { file = "LICENSE" }
 authors = [{ name = "Alejandro Bueno" }]
 requires-python = ">=3.12"
 dependencies = [
-  "fastapi>=0.115",
+  "fastapi>=0.121.1",
   "uvicorn[standard]>=0.30",
   "sqlalchemy>=2.0.30",
   "jinja2>=3.1",

@@ -14,13 +14,16 @@ from keel.access import Rows, describe, load_principal
 from keel.db import engine_name, now, server_version
 from keel.errors import Forbidden, NotFound
 from keel.installer import Installer
-from keel.web.kernel import Web, can_open, form_of, signed_in
+from keel.web.kernel import Web, can_open, form_of, navigation, signed_in
 
 router = APIRouter()
 
 
 @router.get("/")
 def home(web: Web = Depends(signed_in)) -> Response:
+    apps = navigation(web)["apps"]
+    if len(apps) == 1 and not web.user.is_superuser:
+        return web.redirect(apps[0]["url"])
     a = web.registry.table("aud_events")
     recent = web.conn.execute(
         sa.select(a)

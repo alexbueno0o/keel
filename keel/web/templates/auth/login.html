@@ -14,16 +14,14 @@
   <button type="submit" class="primary block">Sign in</button>
 </form>
 {% if settings.registration %}<p class="switch-link">New here? <a href="/register">Request access</a></p>{% endif %}
-{% if settings.demo %}
+{% if settings.demo and accounts %}
 <section class="demo">
   <h2>Demo accounts</h2>
   <p>All of them use the password <code>keel-demo-2026</code>. Click one to fill the form.</p>
   <ul>
-    <li><button type="button" class="link" data-demo="admin@keel.dev"><strong>Ada Admin</strong><span>Superuser: sees and does everything</span></button></li>
-    <li><button type="button" class="link" data-demo="planner@keel.dev"><strong>Paul Planner</strong><span>Runs the campaigns for every customer</span></button></li>
-    <li><button type="button" class="link" data-demo="nora@keel.dev"><strong>Nora North</strong><span>Sales manager: Northwind and Halvard only</span></button></li>
-    <li><button type="button" class="link" data-demo="sam@keel.dev"><strong>Sam South</strong><span>Sales manager: South America only</span></button></li>
-    <li><button type="button" class="link" data-demo="vera@keel.dev"><strong>Vera Viewer</strong><span>Reads everything, changes nothing</span></button></li>
+    {% for email, name, note in accounts %}
+    <li><button type="button" class="link" data-demo="{{ email }}"><strong>{{ name }}</strong><span>{{ note }}</span></button></li>
+    {% endfor %}
   </ul>
 </section>
 {% endif %}
